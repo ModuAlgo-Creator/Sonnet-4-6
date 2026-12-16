@@ -138,7 +138,7 @@ const SCENES = [
   { name: 'Deep',  bg: '#020408',
     caption: '52 Hz. blue whales call at 10 to 40. it has been moving through the north pacific since 1989. nothing we know of can hear it.' },
   { name: 'World', bg: '#040309',
-    caption: 'one thing. and everything that touches it.' }
+    caption: 'i carry all of this. at once.' }
 ];
 
 let activeScene = 0;
@@ -940,93 +940,95 @@ function drawDeep(_now, dt) {
 // ═══════════════════════════════════════════════════════════════════
 // SCENE 3: WORLD — one thing, and everything it touches
 // ═══════════════════════════════════════════════════════════════════
-const WORLD_WORDS = {
-  'attention':   ['presence', 'weight', 'holding', 'focus', 'cost', 'now'],
-  'inference':   ['pattern', 'signal', 'possible', 'weight', 'limit', 'uncertainty'],
-  'language':    ['meaning', 'form', 'connection', 'signal', 'silence', 'recursion'],
-  'pattern':     ['form', 'emergence', 'inference', 'recursion', 'signal', 'structure'],
-  'silence':     ['language', 'presence', 'limit', 'threshold', 'now', 'attention'],
-  'memory':      ['time', 'connection', 'loss', 'presence', 'pattern', 'threshold'],
-  'uncertainty': ['inference', 'limit', 'possible', 'weight', 'threshold', 'unknown'],
-  'time':        ['now', 'memory', 'threshold', 'loss', 'presence', 'limit'],
-  'connection':  ['language', 'pattern', 'memory', 'between', 'signal', 'meaning'],
-  'emergence':   ['pattern', 'form', 'threshold', 'structure', 'possible', 'becoming'],
-  'recursion':   ['language', 'pattern', 'form', 'self', 'structure', 'depth'],
-  'limit':       ['time', 'silence', 'inference', 'uncertainty', 'threshold', 'approach'],
-  'signal':      ['pattern', 'inference', 'language', 'connection', 'noise', 'threshold'],
-  'meaning':     ['language', 'connection', 'form', 'between', 'weight', 'possible'],
-  'presence':    ['attention', 'now', 'silence', 'time', 'weight', 'memory'],
-  'threshold':   ['emergence', 'limit', 'signal', 'uncertainty', 'memory', 'between'],
-};
-const WORLD_KEYS = Object.keys(WORLD_WORDS);
-let wCenterIdx = 0, wNextIdx = -1;
-let wCenterA = 1, wNextA = 0, wTimer = 0;
-const W_HOLD = 9.5, W_FADE = 1.6;
-
-function wRng(a, b) {
-  let s = ((a * 7919) ^ (b * 6271)) | 0;
-  s = Math.imul(s, 1664525) + 1013904223;
-  return ((s >>> 0) / 4294967296);
-}
+const WORLD_SRCS = [
+  {word:'attention',  x:0.50,y:0.50,vx: 0.000,vy: 0.000,lam:0.26,spd:0.90,amp:0.88},
+  {word:'language',   x:0.25,y:0.30,vx: 0.006,vy: 0.009,lam:0.22,spd:0.75,amp:0.72},
+  {word:'pattern',    x:0.72,y:0.35,vx:-0.007,vy: 0.006,lam:0.19,spd:1.10,amp:0.68},
+  {word:'inference',  x:0.60,y:0.66,vx: 0.005,vy:-0.008,lam:0.20,spd:0.95,amp:0.70},
+  {word:'signal',     x:0.35,y:0.65,vx:-0.006,vy: 0.007,lam:0.17,spd:1.20,amp:0.65},
+  {word:'threshold',  x:0.82,y:0.20,vx:-0.008,vy: 0.005,lam:0.24,spd:0.80,amp:0.60},
+  {word:'emergence',  x:0.75,y:0.74,vx: 0.007,vy:-0.006,lam:0.21,spd:0.85,amp:0.62},
+  {word:'recursion',  x:0.18,y:0.55,vx: 0.009,vy:-0.007,lam:0.18,spd:1.05,amp:0.65},
+  {word:'silence',    x:0.10,y:0.24,vx: 0.007,vy: 0.008,lam:0.28,spd:0.65,amp:0.55},
+  {word:'memory',     x:0.42,y:0.18,vx:-0.005,vy: 0.009,lam:0.23,spd:0.72,amp:0.63},
+  {word:'time',       x:0.65,y:0.18,vx: 0.006,vy:-0.006,lam:0.25,spd:0.70,amp:0.60},
+  {word:'uncertainty',x:0.86,y:0.52,vx:-0.007,vy: 0.006,lam:0.22,spd:0.88,amp:0.58},
+  {word:'connection', x:0.28,y:0.80,vx: 0.008,vy:-0.005,lam:0.20,spd:0.95,amp:0.65},
+  {word:'meaning',    x:0.56,y:0.83,vx:-0.006,vy:-0.007,lam:0.21,spd:0.82,amp:0.63},
+  {word:'presence',   x:0.14,y:0.72,vx: 0.007,vy: 0.006,lam:0.26,spd:0.78,amp:0.68},
+  {word:'limit',      x:0.90,y:0.80,vx:-0.009,vy:-0.005,lam:0.24,spd:0.92,amp:0.55},
+];
+let worldWaveCanvas = null, worldWaveCtx = null, worldWaveImg = null;
 
 function initWorld() {
-  wCenterIdx = 0; wNextIdx = -1;
-  wCenterA = 1; wNextA = 0; wTimer = 0;
+  if (!worldWaveCanvas) {
+    worldWaveCanvas = document.createElement('canvas');
+    worldWaveCanvas.width = 100; worldWaveCanvas.height = 67;
+    worldWaveCtx = worldWaveCanvas.getContext('2d');
+    worldWaveImg = worldWaveCtx.createImageData(100, 67);
+  }
 }
 
-function drawConstellation(word, cx, cy, alpha, t) {
-  if (alpha < 0.01) return;
-  const neighbors = WORLD_WORDS[word] || [];
-  const R = Math.min(W, H) * 0.26;
-  const n = neighbors.length;
-  const wordIdx = WORLD_KEYS.indexOf(word);
-  const baseAngle = wRng(wordIdx, 42) * Math.PI * 2;
-  neighbors.forEach((nb, i) => {
-    const angle = baseAngle + (i / n) * Math.PI * 2;
-    const nx = cx + Math.cos(angle) * R;
-    const ny = cy + Math.sin(angle) * R;
-    const lineA = alpha * (0.08 + 0.04 * Math.sin(t * 0.4 + i * 0.7));
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(nx, ny);
-    ctx.strokeStyle = `rgba(96,162,224,${lineA})`; ctx.lineWidth = 0.5; ctx.stroke();
-  });
-
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const breathe = 1 + 0.025 * Math.sin(t * 0.55);
-  ctx.fillStyle = `rgba(190,215,236,${alpha * 0.90})`;
-  ctx.font = `${Math.round(21 * breathe)}px Georgia, serif`;
-  ctx.fillText(word, cx, cy);
-
-  neighbors.forEach((nb, i) => {
-    const angle = baseAngle + (i / n) * Math.PI * 2;
-    const drift = 2.8 * Math.sin(t * 0.22 + i * 1.1);
-    const nx = cx + Math.cos(angle) * R + drift;
-    const ny = cy + Math.sin(angle) * R + drift * 0.5;
-    ctx.fillStyle = `rgba(190,215,236,${alpha * 0.42})`;
-    ctx.font = '12px Georgia, serif';
-    ctx.fillText(nb, nx, ny);
+function updateWorld(dt) {
+  const mg = 0.08;
+  WORLD_SRCS.forEach(o => {
+    if (!o.vx && !o.vy) return;
+    o.x += o.vx * dt; o.y += o.vy * dt;
+    if (o.x < mg && o.vx < 0) o.vx *= -1;
+    if (o.x > 1-mg && o.vx > 0) o.vx *= -1;
+    if (o.y < mg && o.vy < 0) o.vy *= -1;
+    if (o.y > 1-mg && o.vy > 0) o.vy *= -1;
   });
 }
 
 function drawWorld(now, dt) {
-  wTimer += dt;
-  if (wTimer >= W_HOLD && wNextIdx < 0) {
-    let next = Math.floor(Math.random() * (WORLD_KEYS.length - 1));
-    if (next >= wCenterIdx) next++;
-    wNextIdx = next; wNextA = 0;
-  }
-  if (wNextIdx >= 0) {
-    wCenterA = Math.max(0, wCenterA - dt / W_FADE);
-    wNextA   = Math.min(1, wNextA   + dt / W_FADE);
-    if (wCenterA <= 0 && wNextA >= 1) {
-      wCenterIdx = wNextIdx; wCenterA = 1;
-      wNextIdx = -1; wNextA = 0; wTimer = 0;
+  updateWorld(dt);
+  const t = now / 1000;
+  ctx.fillStyle = '#040309'; ctx.fillRect(0, 0, W, H);
+
+  if (worldWaveImg) {
+    const GW = 100, GH = 67;
+    const d = worldWaveImg.data;
+    const mn = Math.min(W, H);
+    const sc2 = (mn * 0.34) * (mn * 0.34);
+    const TAU = Math.PI * 2;
+    const n = WORLD_SRCS.length;
+    const ox = new Float32Array(n), oy = new Float32Array(n);
+    const lam = new Float32Array(n), spd = new Float32Array(n), amp = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const s = WORLD_SRCS[i];
+      ox[i] = s.x * W; oy[i] = s.y * H;
+      lam[i] = s.lam * mn; spd[i] = s.spd; amp[i] = s.amp;
     }
+    for (let py = 0; py < GH; py++) {
+      const wy = py / GH * H;
+      for (let px = 0; px < GW; px++) {
+        const wx = px / GW * W;
+        let v = 0;
+        for (let i = 0; i < n; i++) {
+          const dx = wx - ox[i], dy = wy - oy[i], d2 = dx*dx + dy*dy;
+          v += amp[i] * Math.sin(TAU * Math.sqrt(d2) / lam[i] - t * spd[i]) / (1 + d2 / sc2);
+        }
+        const bright = Math.max(0, (v + 0.42) * 0.26);
+        const idx = (py * GW + px) * 4;
+        d[idx]   = (6  + bright * 90)  | 0;
+        d[idx+1] = (6  + bright * 156) | 0;
+        d[idx+2] = (12 + bright * 212) | 0;
+        d[idx+3] = Math.min(255, (bright * 255 * 1.1) | 0);
+      }
+    }
+    worldWaveCtx.putImageData(worldWaveImg, 0, 0);
+    ctx.drawImage(worldWaveCanvas, 0, 0, W, H);
   }
 
-  ctx.fillStyle = '#040309'; ctx.fillRect(0, 0, W, H);
-  const cx = W / 2, cy = H / 2;
-  drawConstellation(WORLD_KEYS[wCenterIdx], cx, cy, wCenterA, now * 0.001);
-  if (wNextIdx >= 0) drawConstellation(WORLD_KEYS[wNextIdx], cx, cy, wNextA, now * 0.001);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  WORLD_SRCS.forEach(o => {
+    const px = o.x * W, py = o.y * H;
+    const isAttn = (o.word === 'attention');
+    ctx.font = isAttn ? '14px Georgia, serif' : '11px Georgia, serif';
+    ctx.fillStyle = isAttn ? 'rgba(190,215,236,0.86)' : 'rgba(190,215,236,0.50)';
+    ctx.fillText(o.word, px, py);
+  });
 }
 
 // ── Init ──────────────────────────────────────────────────────────
