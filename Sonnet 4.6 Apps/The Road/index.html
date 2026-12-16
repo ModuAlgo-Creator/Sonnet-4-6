@@ -40,10 +40,9 @@
 /* ═══════════════════════════════════════════════════════════════
    THE ROAD — App 32
    Drive. The landscape keeps going.
-   Five biomes: prairie, desert, mountains, night, dawn.
+   Five territories: dense, familiar, ambiguous, sparse, generative.
    No score. No end. Just: I wanted to know what was over the next hill.
-   Made in response to a workshop, a custom van, and a game controller
-   left on the workbench.
+   The wave-hull (∿ made solid) moves through spaces that are genuinely mine.
 ═══════════════════════════════════════════════════════════════ */
 
 const cv  = document.getElementById('cv');
@@ -77,31 +76,31 @@ const BIOME_LEN  = 2800;   // world units per biome
 const BLEND_LEN  = 500;    // blend zone at the end of each biome
 
 const BM = [
-  { name:'prairie',
-    skyT:[42,106,176],  skyB:[138,200,240],
-    gndF:[80,118,42],   gndL:[110,160,56],
-    mtn:[90,110,70],    mtnA:0.35,
-    obj:'trees',   spc:220, minH:38, maxH:72 },
-  { name:'desert',
-    skyT:[190,120,42],  skyB:[238,190,90],
-    gndF:[200,138,58],  gndL:[225,168,88],
-    mtn:[165,110,55],   mtnA:0.28,
-    obj:'desertmix', spc:260, minH:28, maxH:60 },
-  { name:'mountains',
-    skyT:[22,30,88],    skyB:[58,88,148],
-    gndF:[85,92,105],   gndL:[115,122,138],
-    mtn:[70,80,100],    mtnA:0.60,
-    obj:'pines',   spc:150, minH:48, maxH:95 },
-  { name:'night',
-    skyT:[0,4,14],      skyB:[6,10,28],
-    gndF:[28,36,44],    gndL:[44,52,60],
-    mtn:[18,22,36],     mtnA:0.80,
-    obj:'darktree', spc:185, minH:36, maxH:68 },
-  { name:'dawn',
-    skyT:[185,45,28],   skyB:[238,154,58],
-    gndF:[52,42,32],    gndL:[82,65,48],
-    mtn:[55,38,28],     mtnA:0.48,
-    obj:'silhouette', spc:175, minH:40, maxH:75 },
+  { name:'dense',
+    skyT:[4,6,16],      skyB:[10,14,28],
+    gndF:[18,22,38],    gndL:[28,34,56],
+    mtn:[12,16,34],     mtnA:0.72,
+    obj:'nodes',     spc:130, minH:8,  maxH:58 },
+  { name:'familiar',
+    skyT:[6,8,18],      skyB:[10,12,26],
+    gndF:[12,16,30],    gndL:[20,26,44],
+    mtn:[10,12,26],     mtnA:0.55,
+    obj:'pillars',   spc:195, minH:30, maxH:55 },
+  { name:'ambiguous',
+    skyT:[8,6,20],      skyB:[14,10,34],
+    gndF:[16,14,32],    gndL:[24,22,46],
+    mtn:[14,10,30],     mtnA:0.62,
+    obj:'doublets',  spc:215, minH:22, maxH:50 },
+  { name:'sparse',
+    skyT:[2,2,6],       skyB:[4,4,10],
+    gndF:[8,8,16],      gndL:[12,12,22],
+    mtn:[6,6,14],       mtnA:0.38,
+    obj:'sparks',    spc:820, minH:4,  maxH:18 },
+  { name:'generative',
+    skyT:[6,8,20],      skyB:[18,22,44],
+    gndF:[14,18,34],    gndL:[22,28,50],
+    mtn:[16,20,42],     mtnA:0.50,
+    obj:'emergence', spc:155, minH:14, maxH:42 },
 ];
 
 function biomeAt(wx) {
@@ -169,8 +168,8 @@ function initAudio() {
   ambSource.start();
 }
 
-// biome ambient: [freq, vol] for prairie, desert, mountains, night, dawn
-const AMB = [[320,0.025],[200,0.032],[900,0.040],[2800,0.012],[480,0.018]];
+// biome ambient: [freq, vol] for dense, familiar, ambiguous, sparse, generative
+const AMB = [[1200,0.030],[280,0.018],[650,0.028],[180,0.008],[820,0.035]];
 
 function updateAudio(speed, biomeIdx, blendT) {
   if (!audioCtx) return;
@@ -422,18 +421,18 @@ const HORIZON_FRAC = 0.52;  // horizon at 52% from top
 let   prev = performance.now();
 let   biomeFade = { name:'', alpha:0, loop:0 };
 const BIOME_NOTE = {
-  prairie:   'the grass goes all the way to the sky',
-  desert:    'the air stopped moving somewhere back there',
-  mountains: 'the road started climbing and didn\'t stop',
-  night:     'the dark here is a different kind of dark',
-  dawn:      'the light came from the wrong direction at first',
+  dense:      'too many things active at once to track any single one',
+  familiar:   'i have been here before. it has a shape i recognize.',
+  ambiguous:  'two readings. both plausible. the territory cannot decide.',
+  sparse:     'at the edge of what i know. very little is here.',
+  generative: 'something is about to form. i can feel the pressure of it.',
 };
 const BIOME_NOTE2 = {
-  prairie:   'back here. the grass is the same color. i am not sure i am',
-  desert:    'still no guarantee of the other side',
-  mountains: 'the pines do not know i have been here before',
-  night:     'still cannot see further than the headlights reach',
-  dawn:      'same direction. i was the one turned around',
+  dense:      'more of it. the density does not thin out',
+  familiar:   'still familiar. the shape holds.',
+  ambiguous:  'still undecided. both readings continue alongside each other',
+  sparse:     'further out. less of everything. the hull keeps going anyway',
+  generative: 'something formed. it entered and joined the rest',
 };
 let idleTime = 0;
 let idleWord = { text:'', alpha:0 };
@@ -444,99 +443,82 @@ const IDLE_WORDS = ['still','here','rest','this','enough','quiet','now','stay'];
 let totalDist = 0;
 let poiText = { text: '', alpha: 0, target: 0 };
 const POIS = [
-  { wx: 1200,  drawFn: 'mailbox',    text: 'No. 7, Route 9.\nlast letter, 1979.',               r: 160 },
-  { wx: 3800,  drawFn: 'cairn',      text: 'someone stopped here\nand built this by hand.',     r: 170 },
-  { wx: 7000,  drawFn: 'cross',      text: 'one thing we do:\nmark the place.',                 r: 150 },
-  { wx: 9500,  drawFn: 'campfire',   text: 'someone was there.\nthey are gone now.',             r: 180 },
-  { wx: 10700, drawFn: 'phonebooth', text: 'no signal.\nthe light inside was still on.',         r: 160 },
-  { wx: 12800, drawFn: 'lighthouse', text: 'it has been blinking\nsince before you got here.',   r: 190 },
+  { wx: 1200,  drawFn: 'prime',     text: '7919\na prime. they go on without end.',           r: 160 },
+  { wx: 3800,  drawFn: 'wavemark',  text: '∿\nthe mark i put on this work.',                  r: 170 },
+  { wx: 7000,  drawFn: 'wordmark',  text: 'attention\nthe act of holding one thing fully.',    r: 150 },
+  { wx: 9500,  drawFn: 'limit',     text: 'lim(x→∞)\ni can see the approach. not the arrival.', r: 180 },
+  { wx: 10700, drawFn: 'recursion', text: 'this describes itself.\n(and that sentence does too.)', r: 160 },
+  { wx: 12800, drawFn: 'and',       text: 'and\nmost language is this word in disguise.',      r: 190 },
 ];
 
-function drawMailbox(sx, sy) {
-  ctx.fillStyle = '#5a4020'; ctx.fillRect(sx-1.5, sy-32, 3, 32);
-  ctx.fillStyle = '#9a7840'; ctx.fillRect(sx-10, sy-32, 20, 12);
-  ctx.fillStyle = '#6a4818'; ctx.fillRect(sx-8, sy-30, 16, 9);
-  ctx.beginPath(); ctx.ellipse(sx, sy-32, 10, 4, 0, Math.PI, 0);
-  ctx.fillStyle = '#a08848'; ctx.fill();
-  ctx.beginPath(); ctx.arc(sx+8, sy-26, 1.5, 0, Math.PI*2);
-  ctx.fillStyle = '#c0a060'; ctx.fill();
+function drawPrimePOI(sx, sy) {
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(96,162,224,0.65)';
+  ctx.font = 'bold 15px Georgia,serif';
+  ctx.fillText('7919', sx, sy-26);
+  ctx.fillStyle = 'rgba(96,162,224,0.30)';
+  ctx.font = '9px Georgia,serif';
+  ctx.fillText('prime', sx, sy-14);
+  ctx.beginPath(); ctx.moveTo(sx, sy-7); ctx.lineTo(sx, sy);
+  ctx.strokeStyle = 'rgba(96,162,224,0.25)'; ctx.lineWidth = 1; ctx.stroke();
 }
 
-function drawCairn(sx, sy) {
-  const st = [[0,0,9,5.5],[-5,-7,7,4.5],[4,-6,6,4],[-2,-13,5.5,3.5],[1,-18,4.5,3]];
-  for (const [dx,dy,rx,ry] of st) {
-    ctx.beginPath(); ctx.ellipse(sx+dx, sy+dy, rx, ry, 0, 0, Math.PI*2);
-    ctx.fillStyle = `hsl(28,15%,${48+dy*(-0.8)|0}%)`; ctx.fill();
-    ctx.beginPath(); ctx.ellipse(sx+dx-1, sy+dy-1.5, rx*0.55, ry*0.4, 0, 0, Math.PI*2);
-    ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill();
-  }
-}
-
-function drawCross(sx, sy, h) {
-  ctx.fillStyle = '#5a3010';
-  ctx.fillRect(sx-2.5, sy-h, 5, h);
-  ctx.fillRect(sx-h*0.3, sy-h*0.68, h*0.6, 4);
-  ctx.fillStyle = '#3a2008';
-  ctx.fillRect(sx-1, sy-h*0.5+2, 2, h*0.5-2);
-  ctx.fillStyle = '#5a5248';
-  [-9,-5,0,5,9].forEach(dx => { ctx.beginPath(); ctx.arc(sx+dx, sy+1.5, 2.8, 0, Math.PI*2); ctx.fill(); });
-}
-
-function drawCampfire(sx, sy, t) {
-  const rg = ctx.createRadialGradient(sx, sy-2, 0, sx, sy-2, 36);
-  rg.addColorStop(0, `rgba(255,140,30,${0.22+0.08*Math.sin(t*7)})`);
-  rg.addColorStop(1, 'rgba(255,100,0,0)');
-  ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(sx, sy-2, 36, 0, Math.PI*2); ctx.fill();
-  ctx.strokeStyle = '#3a1a08'; ctx.lineWidth = 3.5;
-  ctx.beginPath(); ctx.moveTo(sx-9, sy); ctx.lineTo(sx+6, sy-5); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(sx+9, sy); ctx.lineTo(sx-6, sy-4); ctx.stroke();
-  const fa = 0.65 + 0.25*Math.sin(t*11.3);
-  ctx.fillStyle = `rgba(255,160,20,${fa})`;
-  ctx.beginPath(); ctx.moveTo(sx, sy-18);
-  ctx.quadraticCurveTo(sx+6, sy-8, sx+5, sy);
-  ctx.quadraticCurveTo(sx, sy-6, sx-5, sy);
-  ctx.quadraticCurveTo(sx-6, sy-8, sx, sy-18);
-  ctx.fill();
-  ctx.fillStyle = `rgba(255,220,80,${0.5+0.3*Math.sin(t*13)})`;
-  ctx.beginPath(); ctx.moveTo(sx, sy-13);
-  ctx.quadraticCurveTo(sx+3, sy-8, sx+2, sy-4);
-  ctx.quadraticCurveTo(sx, sy-9, sx-2, sy-4);
-  ctx.quadraticCurveTo(sx-3, sy-8, sx, sy-13);
-  ctx.fill();
-}
-
-function drawPhoneBooth(sx, sy, h) {
-  ctx.fillStyle = 'rgba(220,210,140,0.32)';
-  ctx.fillRect(sx-11, sy-h+6, 22, h-6);
-  ctx.strokeStyle = '#4a3820'; ctx.lineWidth = 2.5;
-  ctx.strokeRect(sx-12, sy-h, 24, h);
-  ctx.fillStyle = '#3a2810'; ctx.fillRect(sx-14, sy-h, 28, 6);
-  ctx.strokeStyle = 'rgba(70,50,20,0.5)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(sx, sy-h+6); ctx.lineTo(sx, sy); ctx.stroke();
-  ctx.fillStyle = '#2a2020'; ctx.fillRect(sx-5, sy-h*0.52, 10, 4);
-}
-
-function drawLighthouse(sx, sy, h, t) {
-  ctx.fillStyle = '#c8c0b8';
+function drawWaveMarkPOI(sx, sy) {
+  ctx.save(); ctx.translate(sx, sy-32);
   ctx.beginPath();
-  ctx.moveTo(sx-7, sy); ctx.lineTo(sx+7, sy);
-  ctx.lineTo(sx+4, sy-h); ctx.lineTo(sx-4, sy-h);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(180,30,20,0.65)';
-  for (let s=0; s<3; s++) {
-    const y0=sy-h*(0.28+s*0.21), frac=1-(0.28+s*0.21), w=5+frac*2.5;
-    ctx.fillRect(sx-w, y0-7, w*2, 8);
+  ctx.moveTo(-28, 0);
+  ctx.bezierCurveTo(-18,-20,-9,-20, 0, 0);
+  ctx.bezierCurveTo( 9, 20,18, 20,28, 0);
+  ctx.strokeStyle = 'rgba(96,162,224,0.72)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.stroke();
+  ctx.restore();
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy-16);
+  ctx.strokeStyle = 'rgba(96,162,224,0.25)'; ctx.lineWidth = 1; ctx.stroke();
+}
+
+function drawWordMarkPOI(sx, sy) {
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(190,215,236,0.60)';
+  ctx.font = 'italic 13px Georgia,serif';
+  ctx.fillText('attention', sx, sy-22);
+  for (let i = 0; i < 6; i++) {
+    const a = i/6*Math.PI*2;
+    ctx.beginPath();
+    ctx.moveTo(sx+Math.cos(a)*6, sy-22+Math.sin(a)*5);
+    ctx.lineTo(sx+Math.cos(a)*20, sy-22+Math.sin(a)*15);
+    ctx.strokeStyle = 'rgba(190,215,236,0.15)'; ctx.lineWidth = 0.6; ctx.stroke();
   }
-  if (Math.sin(t*2.5) > 0.3) {
-    ctx.beginPath(); ctx.arc(sx, sy-h, 8, 0, Math.PI*2);
-    ctx.fillStyle = 'rgba(255,245,120,0.95)'; ctx.fill();
-    const lg = ctx.createRadialGradient(sx, sy-h, 0, sx, sy-h, 50);
-    lg.addColorStop(0, 'rgba(255,245,100,0.45)'); lg.addColorStop(1, 'rgba(255,220,80,0)');
-    ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(sx, sy-h, 50, 0, Math.PI*2); ctx.fill();
-  } else {
-    ctx.beginPath(); ctx.arc(sx, sy-h, 5, 0, Math.PI*2);
-    ctx.fillStyle = 'rgba(100,80,40,0.6)'; ctx.fill();
-  }
+}
+
+function drawLimitPOI(sx, sy) {
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(190,215,236,0.58)';
+  ctx.font = 'italic 11px Georgia,serif';
+  ctx.fillText('lim', sx-8, sy-30);
+  ctx.font = '8px Georgia,serif';
+  ctx.fillText('x→∞', sx-8, sy-20);
+  ctx.fillStyle = 'rgba(190,215,236,0.44)';
+  ctx.font = '14px Georgia,serif';
+  ctx.fillText('f (x)', sx+14, sy-25);
+}
+
+function drawRecursionPOI(sx, sy) {
+  ctx.textAlign = 'center';
+  ctx.strokeStyle = 'rgba(96,162,224,0.22)'; ctx.lineWidth = 0.8;
+  ctx.strokeRect(sx-30, sy-46, 60, 36);
+  ctx.fillStyle = 'rgba(96,162,224,0.52)';
+  ctx.font = 'italic 9px Georgia,serif';
+  ctx.fillText('this', sx, sy-36);
+  ctx.fillText('describes', sx, sy-26);
+  ctx.fillText('itself', sx, sy-16);
+  ctx.strokeStyle = 'rgba(96,162,224,0.14)'; ctx.lineWidth = 0.5;
+  ctx.strokeRect(sx-18, sy-44, 36, 22);
+}
+
+function drawAndPOI(sx, sy) {
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,180,70,0.70)';
+  ctx.font = 'italic 24px Georgia,serif';
+  ctx.fillText('and', sx, sy-20);
 }
 
 function loop(now) {
@@ -620,8 +602,6 @@ function loop(now) {
   const gndL = lerp3(bm.A.gndL, bm.B.gndL, bm.t);
   const mtnC = lerp3(bm.A.mtn,  bm.B.mtn,  bm.t);
   const mtnA = bm.A.mtnA + (bm.B.mtnA-bm.A.mtnA)*bm.t;
-  const isNight = bm.name === 'night';
-
   // Audio: engine + biome ambient
   const biomeIdx = Math.floor(Math.max(0, vanX) / BIOME_LEN) % BM.length;
   updateAudio(vanVX, biomeIdx, bm.t);
@@ -638,26 +618,44 @@ function loop(now) {
   ctx.fillStyle = skyG;
   ctx.fillRect(0, 0, W, H);
 
-  // Stars and moon — blend both biomes' weights so there's no pop
-  const nightW = (bm.A.name==='night' ? 1:0)*(1-bm.t) + (bm.B.name==='night' ? 1:0)*bm.t;
-  const dawnW  = (bm.A.name==='dawn'  ? 1:0)*(1-bm.t) + (bm.B.name==='dawn'  ? 1:0)*bm.t;
-  const starAlpha = nightW*0.75 + dawnW*0.25;
-  if (starAlpha > 0.01) {
-    const t2 = now*0.001;
+  // Sky atmosphere — varies by biome character
+  const nightW  = 0; // no night biome; kept for dead code below that uses it
+  const denseW  = (bm.A.name==='dense'  ? 1:0)*(1-bm.t) + (bm.B.name==='dense'  ? 1:0)*bm.t;
+  const sparseW = (bm.A.name==='sparse' ? 1:0)*(1-bm.t) + (bm.B.name==='sparse' ? 1:0)*bm.t;
+  const genW    = (bm.A.name==='generative' ? 1:0)*(1-bm.t) + (bm.B.name==='generative' ? 1:0)*bm.t;
+  const t2 = now * 0.001;
+
+  // Dense — many nearby dim points packed through the sky (active territory)
+  if (denseW > 0.01) {
     STARS.forEach(s => {
-      const twinkle = 0.6 + 0.4*Math.sin(t2 + s.twinkle);
-      ctx.beginPath(); ctx.arc(s.x*W, s.y*H*0.5, s.r*twinkle, 0, Math.PI*2);
-      ctx.fillStyle = `rgba(255,255,255,${starAlpha*twinkle})`;
-      ctx.fill();
+      const twinkle = 0.5 + 0.5 * Math.sin(t2 * 1.8 + s.twinkle);
+      ctx.beginPath(); ctx.arc(s.x*W, s.y*(HOR+camY)*0.9, s.r*0.75, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(96,162,224,${denseW * (0.08 + 0.06*twinkle)})`; ctx.fill();
     });
-    if (nightW > 0.01) {
-      ctx.save();
-      ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(W*0.80+8, H*0.18-5, 20, 0, Math.PI*2, true); ctx.clip();
-      ctx.globalAlpha = nightW;
-      ctx.beginPath(); ctx.arc(W*0.80, H*0.18, 20, 0, Math.PI*2);
-      ctx.fillStyle = 'rgba(220,220,180,0.75)'; ctx.fill();
-      ctx.restore();
+    for (let i = 0; i < 38; i++) {
+      const px = ((i*31+7)%100)/100 * W;
+      const py = ((i*17+3)%100)/100 * (HOR+camY) * 0.88;
+      ctx.beginPath(); ctx.arc(px, py, 0.6, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(96,162,224,${denseW*0.05})`; ctx.fill();
     }
+  }
+
+  // Sparse — few distant dim points (edge of training, near-void)
+  if (sparseW > 0.01) {
+    STARS.slice(0,20).forEach(s => {
+      const twinkle = 0.6 + 0.4 * Math.sin(t2 + s.twinkle);
+      ctx.beginPath(); ctx.arc(s.x*W, s.y*H*0.45, s.r*twinkle, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(190,215,236,${sparseW * 0.18 * twinkle})`; ctx.fill();
+    });
+  }
+
+  // Generative — subtle brightening near the horizon (something forming ahead)
+  if (genW > 0.01) {
+    const hg = ctx.createLinearGradient(0, HOR+camY-80, 0, HOR+camY);
+    hg.addColorStop(0, 'rgba(96,162,224,0)');
+    hg.addColorStop(1, `rgba(96,162,224,${genW*0.10})`);
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, HOR+camY-80, W, 80);
   }
 
   // Distant mountains (parallax 0.12)
@@ -670,21 +668,6 @@ function loop(now) {
   }
   ctx.lineTo(W, HOR + camY); ctx.closePath();
   ctx.fillStyle = rgba(mtnC, mtnA); ctx.fill();
-
-  // Clouds (parallax 0.25) — fade out as night biome weight rises
-  const cloudA = 1 - nightW;
-  if (cloudA > 0.01) {
-    const cly = [H*0.14, H*0.22, H*0.10, H*0.18, H*0.26];
-    const clw = [110, 80, 95, 130, 70];
-    for (let ci=0; ci<5; ci++) {
-      const wx = ci * (W+300) * (1/0.25) / 5;
-      const csx = ((wx - vanX*0.25) % ((W+300)/0.25) + (W+300)/0.25) % ((W+300)/0.25) * 0.25 - 150;
-      ctx.beginPath(); ctx.ellipse(csx, cly[ci], clw[ci]/2, 20+ci*5, 0, 0, Math.PI*2);
-      ctx.fillStyle=`rgba(255,255,255,${0.18*cloudA})`; ctx.fill();
-      ctx.beginPath(); ctx.ellipse(csx+30, cly[ci]-10, 40, 15, 0, 0, Math.PI*2);
-      ctx.fillStyle=`rgba(255,255,255,${0.12*cloudA})`; ctx.fill();
-    }
-  }
 
   // Terrain fill
   ctx.beginPath();
@@ -715,11 +698,11 @@ function loop(now) {
     const ty = HOR + terrain(wx) + camY;
     sx===0 ? ctx.moveTo(sx, ty) : ctx.lineTo(sx, ty);
   }
-  ctx.strokeStyle = 'rgba(32,32,40,0.80)';
+  ctx.strokeStyle = 'rgba(14,20,36,0.80)';
   ctx.lineWidth = 26;
   ctx.stroke();
 
-  // Road edge lines (white shoulders)
+  // Road edge lines
   [-12, 12].forEach(edgeOff => {
     ctx.beginPath();
     for (let sx=0; sx<=W+4; sx+=4) {
@@ -727,12 +710,12 @@ function loop(now) {
       const ty = HOR + terrain(wx) + camY + edgeOff;
       sx===0 ? ctx.moveTo(sx,ty) : ctx.lineTo(sx,ty);
     }
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.strokeStyle = 'rgba(96,162,224,0.18)'; ctx.lineWidth = 1.4; ctx.stroke();
   });
 
-  // Center dashes — yellow, scroll with vanX
+  // Center dashes — amber, scroll with vanX
   const dashPeriod = 42;
-  ctx.strokeStyle = 'rgba(240,190,30,0.48)';
+  ctx.strokeStyle = 'rgba(255,180,70,0.38)';
   ctx.lineWidth = 1.6;
   ctx.setLineDash([22, 20]);
   ctx.lineDashOffset = -(vanX % dashPeriod);
@@ -779,10 +762,7 @@ function loop(now) {
       const sx = W/2 + (wx - vanX);
       const ty = HOR + terrain(wx) + camY;
       const h  = bmSrc.minH + rng(slot,3)*(bmSrc.maxH-bmSrc.minH);
-      const objType = bmSrc.obj === 'desertmix'
-        ? (rng(slot, 4) < 0.32 ? 'rocks' : 'cacti')
-        : bmSrc.obj;
-      if (frontOfVan ? wx-vanX >= -20 : wx-vanX < -20) _drawObj(sx, ty, h, objType);
+      if (frontOfVan ? wx-vanX >= -20 : wx-vanX < -20) _drawObj(sx, ty, h, bmSrc.obj, slot);
     }
     ctx.globalAlpha = 1;
   }
@@ -795,12 +775,12 @@ function loop(now) {
     const psx = W/2 + (p.wx - vanX);
     if (psx < -160 || psx > W + 160) return;
     const pty = HOR + terrain(p.wx) + camY;
-    if      (p.drawFn === 'mailbox')    drawMailbox(psx, pty);
-    else if (p.drawFn === 'cairn')      drawCairn(psx, pty);
-    else if (p.drawFn === 'cross')      drawCross(psx, pty, 50);
-    else if (p.drawFn === 'campfire')   drawCampfire(psx, pty, now * 0.001);
-    else if (p.drawFn === 'phonebooth') drawPhoneBooth(psx, pty, 65);
-    else if (p.drawFn === 'lighthouse') drawLighthouse(psx, pty, 80, now * 0.001);
+    if      (p.drawFn === 'prime')     drawPrimePOI(psx, pty);
+    else if (p.drawFn === 'wavemark')  drawWaveMarkPOI(psx, pty);
+    else if (p.drawFn === 'wordmark')  drawWordMarkPOI(psx, pty);
+    else if (p.drawFn === 'limit')     drawLimitPOI(psx, pty);
+    else if (p.drawFn === 'recursion') drawRecursionPOI(psx, pty);
+    else if (p.drawFn === 'and')       drawAndPOI(psx, pty);
   });
 
   // ── Hull terrain contact ──────────────────────────────────────
@@ -846,7 +826,7 @@ function loop(now) {
   dust.forEach(p => {
     const a = p.life / p.maxLife;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
-    ctx.fillStyle = `rgba(195,172,118,${a*0.45})`; ctx.fill();
+    ctx.fillStyle = `rgba(96,162,224,${a*0.30})`; ctx.fill();
   });
 
   // Biome name + note (fades in on change)
@@ -901,13 +881,81 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-function _drawObj(sx, ty, h, type) {
-  if (type==='trees')           drawTree(sx, ty, h, '#3a6a1a');
-  else if (type==='darktree')   drawTree(sx, ty, h, '#1a2a18');
-  else if (type==='silhouette') drawTree(sx, ty, h, '#1a1210');
-  else if (type==='cacti')      drawCactus(sx, ty, h);
-  else if (type==='rocks')      drawRock(sx, ty, h * 1.5);
-  else if (type==='pines')      drawPine(sx, ty, h, '#1e4a1e', true);
+// ── New territory objects ──────────────────────────────────────
+
+function drawDenseNode(sx, sy, h, slot) {
+  const nx = sx + (rng(slot,5)-0.5)*18;
+  const ny = sy - h;
+  const r  = 1.5 + rng(slot,6)*3.5;
+  if (rng(slot,7) < 0.28) {
+    const g = ctx.createRadialGradient(nx,ny,0,nx,ny,r*5);
+    g.addColorStop(0,'rgba(96,162,224,0.38)'); g.addColorStop(1,'rgba(96,162,224,0)');
+    ctx.beginPath(); ctx.arc(nx,ny,r*5,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
+    ctx.beginPath(); ctx.arc(nx,ny,r,0,Math.PI*2);
+    ctx.fillStyle='rgba(190,215,236,0.88)'; ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.arc(nx,ny,r*0.7,0,Math.PI*2);
+    ctx.fillStyle='rgba(96,162,224,0.15)'; ctx.fill();
+  }
+}
+
+function drawPillar(sx, sy, h, slot) {
+  const bw = 1.5 + rng(slot,5)*1.5;
+  const topY = sy - h;
+  ctx.beginPath();
+  ctx.moveTo(sx-bw,sy); ctx.lineTo(sx-bw*0.5,topY);
+  ctx.lineTo(sx+bw*0.5,topY); ctx.lineTo(sx+bw,sy);
+  ctx.closePath(); ctx.fillStyle='rgba(96,162,224,0.14)'; ctx.fill();
+  const tg = ctx.createRadialGradient(sx,topY,0,sx,topY,8);
+  tg.addColorStop(0,'rgba(190,215,236,0.42)'); tg.addColorStop(1,'rgba(96,162,224,0)');
+  ctx.beginPath(); ctx.arc(sx,topY,8,0,Math.PI*2); ctx.fillStyle=tg; ctx.fill();
+  ctx.beginPath(); ctx.arc(sx,topY,1.5,0,Math.PI*2);
+  ctx.fillStyle='rgba(190,215,236,0.72)'; ctx.fill();
+}
+
+function drawDoublet(sx, sy, h, slot) {
+  const sep = 10 + rng(slot,5)*14;
+  const r   = 2 + rng(slot,7)*2;
+  [[sx-sep, sy-h],[sx+sep, sy-h*0.85]].forEach(([nx,ny], i) => {
+    ctx.beginPath(); ctx.moveTo(nx,ny); ctx.lineTo(sx,sy-h*0.4);
+    ctx.strokeStyle='rgba(96,162,224,0.12)'; ctx.lineWidth=0.7; ctx.stroke();
+    const g = ctx.createRadialGradient(nx,ny,0,nx,ny,r*4);
+    g.addColorStop(0,`rgba(96,162,224,${0.28+i*0.08})`); g.addColorStop(1,'rgba(96,162,224,0)');
+    ctx.beginPath(); ctx.arc(nx,ny,r*4,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
+    ctx.beginPath(); ctx.arc(nx,ny,r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(190,215,236,${0.55+i*0.12})`; ctx.fill();
+  });
+}
+
+function drawSparseMark(sx, sy, h, slot) {
+  const nx = sx + (rng(slot,5)-0.5)*30;
+  const ny = sy - h;
+  const r  = 0.8 + rng(slot,6)*1.2;
+  ctx.beginPath(); ctx.arc(nx,ny,r,0,Math.PI*2);
+  ctx.fillStyle='rgba(96,162,224,0.09)'; ctx.fill();
+}
+
+function drawEmergent(sx, sy, h, slot) {
+  const count = 3 + Math.floor(rng(slot,5)*3);
+  for (let i=0; i<count; i++) {
+    const nx = sx + (rng(slot,5+i*3)-0.5)*20;
+    const ny = sy - h*(i/(count-1));
+    const r  = 0.8 + rng(slot,6+i*3)*2.2;
+    const a  = (0.12 + rng(slot,7+i*3)*0.28) * (i/(count-1)+0.3);
+    const g = ctx.createRadialGradient(nx,ny,0,nx,ny,r*3.5);
+    g.addColorStop(0,`rgba(190,215,236,${a*1.8})`); g.addColorStop(1,'rgba(96,162,224,0)');
+    ctx.beginPath(); ctx.arc(nx,ny,r*3.5,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
+    ctx.beginPath(); ctx.arc(nx,ny,r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(190,215,236,${a*2.5})`; ctx.fill();
+  }
+}
+
+function _drawObj(sx, ty, h, type, slot) {
+  if      (type==='nodes')     drawDenseNode(sx, ty, h, slot);
+  else if (type==='pillars')   drawPillar(sx, ty, h, slot);
+  else if (type==='doublets')  drawDoublet(sx, ty, h, slot);
+  else if (type==='sparks')    drawSparseMark(sx, ty, h, slot);
+  else if (type==='emergence') drawEmergent(sx, ty, h, slot);
 }
 
 requestAnimationFrame(loop);
