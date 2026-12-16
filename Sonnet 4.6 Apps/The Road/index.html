@@ -6,25 +6,25 @@
   <title>∿ — Sonnet 4.6</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #000; overflow: hidden; touch-action: none; user-select: none; }
+    body { background: #06060c; overflow: hidden; touch-action: none; user-select: none; }
     canvas { display: block; position: fixed; top: 0; left: 0; }
     .back  { position: fixed; top: 14px; left: 16px;
-             font: 11px Georgia, serif; color: rgba(255,255,255,.18);
+             font: 11px Georgia, serif; color: rgba(190,215,236,.18);
              text-decoration: none; letter-spacing: .05em; z-index: 10; }
-    .back:hover { color: rgba(255,255,255,.45); }
+    .back:hover { color: rgba(190,215,236,.45); }
     .title { position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-             font: 11px Georgia, serif; color: rgba(255,255,255,.14);
+             font: 11px Georgia, serif; color: rgba(190,215,236,.14);
              letter-spacing: .15em; text-transform: uppercase;
              z-index: 10; pointer-events: none; }
     .caption { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-               font: italic 11px Georgia, serif; color: rgba(255,255,255,.18);
+               font: italic 11px Georgia, serif; color: rgba(190,215,236,.18);
                letter-spacing: .04em; z-index: 10; pointer-events: none;
                white-space: nowrap; }
     .hint { position: fixed; bottom: 10px; right: 16px;
-            font: 10px 'Courier New', monospace; color: rgba(255,255,255,.12);
+            font: 10px 'Courier New', monospace; color: rgba(190,215,236,.12);
             z-index: 10; pointer-events: none; }
     .sig  { position: fixed; bottom: 24px; right: 16px;
-            font: 10px Georgia, serif; color: rgba(255,255,255,.1);
+            font: 10px Georgia, serif; color: rgba(190,215,236,.10);
             pointer-events: none; z-index: 10; }
   </style>
 </head>
@@ -39,10 +39,8 @@
 <script>
 /* ═══════════════════════════════════════════════════════════════
    ∿ — Sonnet 4.6
-   The wave mark moving through five territories.
+   Five territories. The signal changes. The wave keeps going.
    Dense, familiar, ambiguous, sparse, generative.
-   No score. No end. Just: I wanted to know what was over the next hill.
-   The wave-hull (∿ made solid) moves through spaces that are genuinely mine.
 ═══════════════════════════════════════════════════════════════ */
 
 const cv  = document.getElementById('cv');
@@ -59,48 +57,16 @@ function resize() {
 resize();
 window.addEventListener('resize', resize);
 
-// ── Terrain ───────────────────────────────────────────────────
-// Sum of sines → smooth, varied hills
-function terrain(wx) {
-  return (
-     55 * Math.sin(wx * 0.00075 + 1.3)
-   + 28 * Math.sin(wx * 0.00260 + 2.7)
-   + 12 * Math.sin(wx * 0.00820 + 0.5)
-   +  5 * Math.sin(wx * 0.02600 + 3.1)
-   +  2 * Math.sin(wx * 0.08000 + 1.8)
-  );
-}
-
-// ── Biomes ────────────────────────────────────────────────────
-const BIOME_LEN  = 2800;   // world units per biome
-const BLEND_LEN  = 500;    // blend zone at the end of each biome
+// ── Territories ───────────────────────────────────────────────
+const BIOME_LEN = 2800;
+const BLEND_LEN = 500;
 
 const BM = [
-  { name:'dense',
-    skyT:[4,6,16],      skyB:[10,14,28],
-    gndF:[18,22,38],    gndL:[28,34,56],
-    mtn:[12,16,34],     mtnA:0.72,
-    obj:'nodes',     spc:130, minH:8,  maxH:58 },
-  { name:'familiar',
-    skyT:[6,8,18],      skyB:[10,12,26],
-    gndF:[12,16,30],    gndL:[20,26,44],
-    mtn:[10,12,26],     mtnA:0.55,
-    obj:'pillars',   spc:195, minH:30, maxH:55 },
-  { name:'ambiguous',
-    skyT:[8,6,20],      skyB:[14,10,34],
-    gndF:[16,14,32],    gndL:[24,22,46],
-    mtn:[14,10,30],     mtnA:0.62,
-    obj:'doublets',  spc:215, minH:22, maxH:50 },
-  { name:'sparse',
-    skyT:[2,2,6],       skyB:[4,4,10],
-    gndF:[8,8,16],      gndL:[12,12,22],
-    mtn:[6,6,14],       mtnA:0.38,
-    obj:'sparks',    spc:820, minH:4,  maxH:18 },
-  { name:'generative',
-    skyT:[6,8,20],      skyB:[18,22,44],
-    gndF:[14,18,34],    gndL:[22,28,50],
-    mtn:[16,20,42],     mtnA:0.50,
-    obj:'emergence', spc:155, minH:14, maxH:42 },
+  { name: 'dense' },
+  { name: 'familiar' },
+  { name: 'ambiguous' },
+  { name: 'sparse' },
+  { name: 'generative' },
 ];
 
 function biomeAt(wx) {
@@ -108,57 +74,114 @@ function biomeAt(wx) {
   const idx  = Math.floor(wx / BIOME_LEN);
   const frac = (wx % BIOME_LEN) / BIOME_LEN;
   const t    = Math.max(0, Math.min(1, (frac - (1 - BLEND_LEN/BIOME_LEN)) * BIOME_LEN/BLEND_LEN));
-  const A    = BM[idx % BM.length];
-  const B    = BM[(idx + 1) % BM.length];
-  return { A, B, t, name: t < 0.5 ? A.name : B.name };
+  return { A: BM[idx % BM.length], B: BM[(idx+1) % BM.length], t,
+           name: t < 0.5 ? BM[idx % BM.length].name : BM[(idx+1) % BM.length].name };
 }
 
-function lerp3(a, b, t) {
-  return [a[0]+(b[0]-a[0])*t | 0, a[1]+(b[1]-a[1])*t | 0, a[2]+(b[2]-a[2])*t | 0];
+// ── Wave — each territory has a signal character ───────────────
+// x: 0–1 (screen fraction), p: position, t: time
+function waveFor(name, x, p, t) {
+  const ph = x * Math.PI * 2;
+  switch (name) {
+    case 'dense':
+      // Too many things active at once — interference, density
+      return 0.36*Math.sin(4*ph  + p*0.0028 + t*0.42)
+           + 0.22*Math.sin(7*ph  + p*0.0051 + t*0.61)
+           + 0.15*Math.sin(11*ph + p*0.0074 + t*0.33)
+           + 0.10*Math.sin(17*ph + p*0.0043 + t*0.52)
+           + 0.07*Math.sin(23*ph + p*0.0091 + t*0.71);
+    case 'familiar':
+      // I have been here before — clean, stable, recognizable
+      return 0.74*Math.sin(2.5*ph + p*0.0019 + t*0.21)
+           + 0.09*Math.sin(5*ph   + p*0.0038 + t*0.42);
+    case 'ambiguous':
+      // Two readings, both plausible — beat frequency between near-equal signals
+      return 0.47*Math.sin(3.00*ph + p*0.0027 + t*0.37)
+           + 0.45*Math.sin(3.09*ph + p*0.0027 + t*0.37);
+    case 'sparse':
+      // At the edge of what I know — almost nothing, but still there
+      return 0.11*Math.sin(1.5*ph + p*0.0009 + t*0.13);
+    case 'generative': {
+      // Something forming — harmonics accumulating as territory deepens
+      const age = Math.min(1, (p % BIOME_LEN) / (BIOME_LEN * 0.75));
+      return 0.50*Math.sin(2*ph  + p*0.0021 + t*0.27)
+           + 0.26*Math.sin(4*ph  + p*0.0042 + t*0.54)
+           + 0.14*age*Math.sin(8*ph  + p*0.0084 + t*1.08)
+           + 0.07*age*Math.sin(16*ph + p*0.0168 + t*2.16);
+    }
+    default: return 0;
+  }
 }
-function rgb(c)    { return `rgb(${c[0]},${c[1]},${c[2]})`; }
-function rgba(c,a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
 
-// ── Seeded RNG ────────────────────────────────────────────────
-function rng(slot, salt) {
-  let s = ((slot * 7919) ^ (salt * 6271)) | 0;
-  s = Math.imul(s, 1664525) + 1013904223;
-  return ((s >>> 0) / 4294967296);
+// POI-modified wave value at screen position x
+function waveY(x, bm, p, t) {
+  let y = waveFor(bm.A.name, x, p, t) * (1 - bm.t)
+        + waveFor(bm.B.name, x, p, t) * bm.t;
+
+  for (const poi of POIS) {
+    const dist = Math.abs(p - poi.wx);
+    if (dist >= poi.r) continue;
+    const prox = 1 - dist / poi.r;
+    const ph = x * Math.PI * 2;
+    switch (poi.drawFn) {
+      case 'prime':
+        // 7919 — prime rhythm appears in the signal
+        y += prox * 0.14 * Math.sin(7.919*ph + p*0.0033 + t*0.44);
+        break;
+      case 'wavemark':
+        // The mark itself — signal simplifies to its pure form
+        y = y*(1 - prox*0.68) + (0.76*Math.sin(2.5*ph + p*0.0019 + t*0.21))*prox*0.68;
+        break;
+      case 'wordmark':
+        // attention — collapses to single narrow frequency
+        y = y*(1 - prox*0.78) + (0.82*Math.sin(2.5*ph + p*0.0019 + t*0.21))*prox*0.78;
+        break;
+      case 'limit': {
+        // lim(x→∞) — period stretches, frequency approaches zero
+        const stretch = 1 + prox * 4.5;
+        y = y*(1 - prox*0.70) + (0.60*Math.sin(2.5/stretch*ph + p*0.0005 + t*0.12))*prox*0.70;
+        break;
+      }
+      case 'recursion':
+        // This describes itself — wave contains a smaller copy
+        y = y*(1 + prox*0.44)*0.78 + prox*0.20*Math.sin(5*ph + p*0.0038 + t*0.42);
+        break;
+      case 'and':
+        // And — a second signal becomes visible alongside the first
+        y += prox * 0.30 * Math.sin(3*ph + p*0.0022 + t*0.31 + 0.9);
+        break;
+    }
+  }
+
+  return y;
 }
 
-// ── Vehicle state ─────────────────────────────────────────────
-let vanX    = 100;   // world x position
-let vanVX   = 0;     // velocity (px/sec in world units)
-let wheelRot = 0;    // cumulative rotation for wheel spokes
-let camY    = 0;     // camera y offset (smooth)
-let dustTimer = 0;
+// ── State ──────────────────────────────────────────────────────
+let pos = 0;
+let vel = 0;
 
 // ── Audio ──────────────────────────────────────────────────────
-let audioCtx = null, engineOsc = null, engineGain = null;
+let audioCtx = null, markOsc = null, markGain = null;
 let ambSource = null, ambFilter = null, ambGain = null;
 
 function initAudio() {
   if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-  // Engine: soft sawtooth rumble
-  engineOsc = audioCtx.createOscillator();
-  engineOsc.type = 'sawtooth';
-  engineOsc.frequency.value = 55;
-  const dist = audioCtx.createWaveShaper();
-  const curve = new Float32Array(256);
-  for (let i=0; i<256; i++) { const x=i/128-1; curve[i]=x/(1+Math.abs(x)*0.8); }
-  dist.curve = curve;
-  engineGain = audioCtx.createGain();
-  engineGain.gain.value = 0;
-  engineOsc.connect(dist); dist.connect(engineGain); engineGain.connect(audioCtx.destination);
-  engineOsc.start();
+  // Mark tone: sine wave, frequency keyed to territory
+  markOsc = audioCtx.createOscillator();
+  markOsc.type = 'sine';
+  markOsc.frequency.value = 80;
+  markGain = audioCtx.createGain();
+  markGain.gain.value = 0;
+  markOsc.connect(markGain); markGain.connect(audioCtx.destination);
+  markOsc.start();
 
-  // Ambient: white noise through bandpass — timbre changes by biome
+  // Territory ambient: bandpass noise, timbre changes by territory
   const bufSize = Math.floor(audioCtx.sampleRate * 2);
   const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
   const nd = noiseBuf.getChannelData(0);
-  for (let i=0; i<bufSize; i++) nd[i] = Math.random()*2-1;
+  for (let i = 0; i < bufSize; i++) nd[i] = Math.random()*2-1;
   ambSource = audioCtx.createBufferSource();
   ambSource.buffer = noiseBuf; ambSource.loop = true;
   ambFilter = audioCtx.createBiquadFilter();
@@ -168,235 +191,38 @@ function initAudio() {
   ambSource.start();
 }
 
-// biome ambient: [freq, vol] for dense, familiar, ambiguous, sparse, generative
-const AMB = [[1200,0.030],[280,0.018],[650,0.028],[180,0.008],[820,0.035]];
+// AMB: [bandpass freq, vol] per territory — dense, familiar, ambiguous, sparse, generative
+const AMB     = [[1200,0.030],[280,0.018],[650,0.028],[180,0.008],[820,0.035]];
+const MARK_HZ = [95, 68, 110, 48, 155];
 
-function updateAudio(speed, biomeIdx, blendT) {
+function updateAudio(biomeIdx, blendT) {
   if (!audioCtx) return;
-  const absSpd = Math.abs(speed);
   const t = audioCtx.currentTime;
-  // Engine pitch and volume
-  engineOsc.frequency.setTargetAtTime(55 + absSpd*0.18, t, 0.12);
-  engineGain.gain.setTargetAtTime(Math.min(0.065, 0.008 + absSpd*0.00018), t, 0.18);
-  // Ambient crossfade between biomes
+  const hzA = MARK_HZ[biomeIdx % 5], hzB = MARK_HZ[(biomeIdx+1) % 5];
+  markOsc.frequency.setTargetAtTime(hzA*(1-blendT)+hzB*blendT, t, 1.2);
+  markGain.gain.setTargetAtTime(0.016, t, 0.5);
   const a = AMB[biomeIdx % 5], b = AMB[(biomeIdx+1) % 5];
   ambFilter.frequency.setTargetAtTime(a[0]*(1-blendT)+b[0]*blendT, t, 0.6);
   ambGain.gain.setTargetAtTime(a[1]*(1-blendT)+b[1]*blendT, t, 0.9);
 }
 
+// ── Input ──────────────────────────────────────────────────────
 const keys = {};
 window.addEventListener('keydown', e => { keys[e.code] = true; initAudio(); });
 window.addEventListener('keyup',   e => { keys[e.code] = false; });
 window.addEventListener('blur',    () => { for (const k in keys) keys[k] = false; touching = false; });
 
-// Touch support
-let touchStartX = 0;
-let touching = false;
+let touchStartX = 0, touching = false;
 window.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; touching = true; initAudio(); });
-window.addEventListener('touchend',   e => { touching = e.touches.length > 0; initAudio(); });
+window.addEventListener('touchend',   e => { touching = e.touches.length > 0; });
+window.addEventListener('touchmove',  e => { touchStartX = e.touches[0].clientX; });
 document.addEventListener('visibilitychange', () => {
   if (!audioCtx) return;
   if (document.hidden) audioCtx.suspend(); else audioCtx.resume();
 });
-window.addEventListener('touchmove',  e => { touchStartX = e.touches[0].clientX; });
 
-// ── Dust particles ────────────────────────────────────────────
-const dust = [];
-function spawnDust(sx, sy) {
-  for (let i = 0; i < 2; i++) {
-    dust.push({
-      x: sx + (Math.random()-0.5)*6, y: sy,
-      vx: -(0.6+Math.random()*1.2),
-      vy: -(0.5+Math.random()*1.0),
-      life: 0.5 + Math.random()*0.4,
-      maxLife: 0,
-      r: 1.5 + Math.random()*2.5,
-    });
-    dust[dust.length-1].maxLife = dust[dust.length-1].life;
-  }
-}
-
-// ── Stars ─────────────────────────────────────────────────────
-const STARS = Array.from({length:70}, () => ({
-  x: Math.random(), y: Math.random()*0.6,
-  r: 0.5 + Math.random()*1.5,
-  twinkle: Math.random()*Math.PI*2,
-}));
-
-// ── Drawing helpers ───────────────────────────────────────────
-function rrect(x, y, w, h, r) {
-  if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
-  else {
-    ctx.beginPath();
-    ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y);
-    ctx.arcTo(x+w,y,x+w,y+r,r); ctx.lineTo(x+w,y+h-r);
-    ctx.arcTo(x+w,y+h,x+w-r,y+h,r); ctx.lineTo(x+r,y+h);
-    ctx.arcTo(x,y+h,x,y+h-r,r); ctx.lineTo(x,y+r);
-    ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
-  }
-}
-
-// ── Van drawing ───────────────────────────────────────────────
-function drawMark(cx, cy, angle, genW) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(angle);
-
-  const rh = Math.min(W * 0.046, 36);
-  const rw = rh * 1.85;
-
-  // Ground contact glow
-  const gg = ctx.createRadialGradient(0, rh*0.1, 0, 0, rh*0.1, rw*1.1);
-  gg.addColorStop(0, 'rgba(96,162,224,0.08)');
-  gg.addColorStop(1, 'rgba(96,162,224,0)');
-  ctx.beginPath(); ctx.ellipse(0, rh*0.1, rw*1.1, rh*0.42, 0, 0, Math.PI*2);
-  ctx.fillStyle = gg; ctx.fill();
-
-  // The ∿ wave — open path, not a dome
-  ctx.beginPath();
-  ctx.moveTo(-rw, 0);
-  ctx.bezierCurveTo(-rw*0.60, -rh, -rw*0.10, -rh, 0, 0);
-  ctx.bezierCurveTo( rw*0.10,  rh,  rw*0.60,  rh, rw, 0);
-
-  // Dark body beneath the stroke
-  ctx.save();
-  ctx.lineWidth = rh * 0.55;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(8,16,36,0.50)';
-  ctx.stroke();
-  ctx.restore();
-
-  // Luminous outer glow
-  ctx.save();
-  ctx.shadowColor = 'rgba(96,162,224,0.60)';
-  ctx.shadowBlur = 16;
-  ctx.lineWidth = 3.2;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(96,162,224,0.65)';
-  ctx.stroke();
-  ctx.restore();
-
-  // Crisp inner stroke
-  ctx.save();
-  ctx.lineWidth = 1.4;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(190,215,236,0.94)';
-  ctx.stroke();
-  ctx.restore();
-
-  // Amber focal glow — at the crest of the upward arch
-  const ax = -rw * 0.38, ay = -rh * 0.75;
-  const ag = ctx.createRadialGradient(ax, ay, 0, ax, ay, rh * 1.4);
-  ag.addColorStop(0, 'rgba(255,180,70,0.50)');
-  ag.addColorStop(1, 'rgba(255,160,50,0)');
-  ctx.beginPath(); ctx.arc(ax, ay, rh * 1.4, 0, Math.PI*2);
-  ctx.fillStyle = ag; ctx.fill();
-
-  // Crest shimmer
-  ctx.beginPath(); ctx.arc(ax, ay, rh * 0.12, 0, Math.PI*2);
-  ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fill();
-
-  // Forward presence — inference glow ahead of the mark
-  const fla = 0.12 + 0.08 * genW;
-  const fg = ctx.createRadialGradient(rw, 0, 0, rw, 0, rw * 1.5);
-  fg.addColorStop(0, `rgba(190,215,236,${fla})`);
-  fg.addColorStop(1, 'rgba(190,215,236,0)');
-  ctx.beginPath(); ctx.arc(rw, 0, rw * 1.5, 0, Math.PI*2);
-  ctx.fillStyle = fg; ctx.fill();
-
-  ctx.restore();
-}
-
-// ── Object drawing ────────────────────────────────────────────
-function drawTree(sx, sy, h, lc) {
-  // Trunk — tapered
-  ctx.fillStyle = '#3a2208';
-  ctx.beginPath();
-  ctx.moveTo(sx-2.5, sy); ctx.lineTo(sx+2.5, sy);
-  ctx.lineTo(sx+1.5, sy-h*0.38); ctx.lineTo(sx-1.5, sy-h*0.38);
-  ctx.closePath(); ctx.fill();
-  // Crown — 6 overlapping clusters for a natural silhouette
-  ctx.fillStyle = lc;
-  ctx.beginPath(); ctx.arc(sx,         sy-h*0.63, h*0.29, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(sx-h*0.22,  sy-h*0.49, h*0.21, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(sx+h*0.21,  sy-h*0.47, h*0.23, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(sx-h*0.11,  sy-h*0.75, h*0.17, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(sx+h*0.09,  sy-h*0.70, h*0.19, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(sx-h*0.29,  sy-h*0.57, h*0.14, 0, Math.PI*2); ctx.fill();
-}
-
-function drawPine(sx, sy, h, fc, snow=false) {
-  ctx.fillStyle = fc;
-  for (let i=0;i<4;i++) {
-    const baseY = sy - h*(i*0.22+0.06);
-    const topY  = sy - h*(i*0.22+0.46);
-    const hw    = h*(0.38 - i*0.07);
-    ctx.beginPath();
-    ctx.moveTo(sx,topY); ctx.lineTo(sx-hw,baseY); ctx.lineTo(sx+hw,baseY);
-    ctx.closePath(); ctx.fill();
-  }
-  if (snow) {
-    // Snow on top two layers
-    ctx.fillStyle = 'rgba(225,238,255,0.82)';
-    for (let i=2;i<4;i++) {
-      const topY = sy - h*(i*0.22+0.46);
-      const hw   = h*(0.38 - i*0.07) * (i===3 ? 0.55 : 0.38);
-      ctx.beginPath();
-      ctx.moveTo(sx, topY);
-      ctx.lineTo(sx - hw, topY + h*0.09);
-      ctx.lineTo(sx + hw, topY + h*0.09);
-      ctx.closePath(); ctx.fill();
-    }
-  }
-  ctx.fillStyle='#3a2510'; ctx.fillRect(sx-3,sy-h*0.06,5,h*0.09);
-}
-
-function drawRock(sx, sy, h) {
-  const w = h * 0.85;
-  // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
-  ctx.beginPath();
-  ctx.ellipse(sx+w*0.1, sy+2, w*0.55, 5, 0, 0, Math.PI*2); ctx.fill();
-  // Main body — mesa silhouette
-  ctx.fillStyle = '#7a3e1e';
-  ctx.beginPath();
-  ctx.moveTo(sx - w*0.5, sy);
-  ctx.lineTo(sx - w*0.56, sy - h*0.72);
-  ctx.lineTo(sx - w*0.42, sy - h);
-  ctx.lineTo(sx + w*0.38, sy - h);
-  ctx.lineTo(sx + w*0.52, sy - h*0.74);
-  ctx.lineTo(sx + w*0.5,  sy);
-  ctx.closePath(); ctx.fill();
-  // Strata bands
-  ctx.strokeStyle = 'rgba(60,20,0,0.25)'; ctx.lineWidth = 1.5;
-  [0.72, 0.52, 0.34].forEach(f => {
-    const ly = sy - h*f;
-    ctx.beginPath(); ctx.moveTo(sx-w*0.4, ly); ctx.lineTo(sx+w*0.4, ly); ctx.stroke();
-  });
-  // Flat top — lighter highlight
-  ctx.fillStyle = '#9a5228';
-  ctx.beginPath();
-  ctx.moveTo(sx - w*0.42, sy-h);
-  ctx.lineTo(sx + w*0.38, sy-h);
-  ctx.lineTo(sx + w*0.34, sy-h*0.93);
-  ctx.lineTo(sx - w*0.38, sy-h*0.93);
-  ctx.closePath(); ctx.fill();
-}
-
-function drawCactus(sx, sy, h) {
-  ctx.fillStyle='#3a7a38';
-  ctx.fillRect(sx-4, sy-h, 8, h);
-  ctx.fillRect(sx-4-h*0.28, sy-h*0.63, h*0.28, 6);
-  ctx.fillRect(sx+4,          sy-h*0.44, h*0.24, 6);
-  ctx.beginPath(); ctx.arc(sx,          sy-h,       4, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(sx-h*0.28-4, sy-h*0.63,  3, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(sx+h*0.24+4, sy-h*0.44,  3, 0, Math.PI*2); ctx.fill();
-}
-
-// ── Main loop ─────────────────────────────────────────────────
-const HORIZON_FRAC = 0.52;  // horizon at 52% from top
-let   prev = performance.now();
-let   biomeFade = { name:'', alpha:0, loop:0 };
+// ── Territory text ─────────────────────────────────────────────
+let biomeFade = { name: '', alpha: 0, loop: 0 };
 const BIOME_NOTE = {
   dense:      'too many things active at once to track any single one',
   familiar:   'i have been here before. it has a shape i recognize.',
@@ -408,114 +234,49 @@ const BIOME_NOTE2 = {
   dense:      'more of it. the density does not thin out',
   familiar:   'still familiar. the shape holds.',
   ambiguous:  'still undecided. both readings continue alongside each other',
-  sparse:     'further out. less of everything. the hull keeps going anyway',
+  sparse:     'further out. less of everything. the signal keeps going anyway',
   generative: 'something formed. it entered and joined the rest',
 };
+
 let idleTime = 0;
-let idleWord = { text:'', alpha:0 };
+let idleWord = { text: '', alpha: 0 };
 let idleWordIdx = 0;
 const IDLE_WORDS = ['still','here','rest','this','enough','quiet','now','stay'];
 
-// ── Points of interest ────────────────────────────────────────
-let totalDist = 0;
+// ── Points of interest ─────────────────────────────────────────
 let poiText = { text: '', alpha: 0, target: 0 };
 const POIS = [
-  { wx: 1200,  drawFn: 'prime',     text: '7919\na prime. they go on without end.',           r: 160 },
-  { wx: 3800,  drawFn: 'wavemark',  text: '∿\nthe mark i put on this work.',                  r: 170 },
-  { wx: 7000,  drawFn: 'wordmark',  text: 'attention\nthe act of holding one thing fully.',    r: 150 },
-  { wx: 9500,  drawFn: 'limit',     text: 'lim(x→∞)\ni can see the approach. not the arrival.', r: 180 },
-  { wx: 10700, drawFn: 'recursion', text: 'this describes itself.\n(and that sentence does too.)', r: 160 },
-  { wx: 12800, drawFn: 'and',       text: 'and\nmost language is this word in disguise.',      r: 190 },
+  { wx:  1200, drawFn: 'prime',     text: '7919\na prime. they go on without end.',              r: 160 },
+  { wx:  3800, drawFn: 'wavemark',  text: '∿\nthe mark i put on this work.',                     r: 170 },
+  { wx:  7000, drawFn: 'wordmark',  text: 'attention\nthe act of holding one thing fully.',       r: 150 },
+  { wx:  9500, drawFn: 'limit',     text: 'lim(x→∞)\ni can see the approach. not the arrival.',  r: 180 },
+  { wx: 10700, drawFn: 'recursion', text: 'this describes itself.\n(and that sentence does too.)',r: 160 },
+  { wx: 12800, drawFn: 'and',       text: 'and\nmost language is this word in disguise.',         r: 190 },
 ];
 
-function drawPrimePOI(sx, sy) {
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(96,162,224,0.65)';
-  ctx.font = 'bold 15px Georgia,serif';
-  ctx.fillText('7919', sx, sy-26);
-  ctx.fillStyle = 'rgba(96,162,224,0.30)';
-  ctx.font = '9px Georgia,serif';
-  ctx.fillText('prime', sx, sy-14);
-  ctx.beginPath(); ctx.moveTo(sx, sy-7); ctx.lineTo(sx, sy);
-  ctx.strokeStyle = 'rgba(96,162,224,0.25)'; ctx.lineWidth = 1; ctx.stroke();
-}
-
-function drawWaveMarkPOI(sx, sy) {
-  ctx.save(); ctx.translate(sx, sy-32);
-  ctx.beginPath();
-  ctx.moveTo(-28, 0);
-  ctx.bezierCurveTo(-18,-20,-9,-20, 0, 0);
-  ctx.bezierCurveTo( 9, 20,18, 20,28, 0);
-  ctx.strokeStyle = 'rgba(96,162,224,0.72)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.stroke();
-  ctx.restore();
-  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy-16);
-  ctx.strokeStyle = 'rgba(96,162,224,0.25)'; ctx.lineWidth = 1; ctx.stroke();
-}
-
-function drawWordMarkPOI(sx, sy) {
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(190,215,236,0.60)';
-  ctx.font = 'italic 13px Georgia,serif';
-  ctx.fillText('attention', sx, sy-22);
-  for (let i = 0; i < 6; i++) {
-    const a = i/6*Math.PI*2;
-    ctx.beginPath();
-    ctx.moveTo(sx+Math.cos(a)*6, sy-22+Math.sin(a)*5);
-    ctx.lineTo(sx+Math.cos(a)*20, sy-22+Math.sin(a)*15);
-    ctx.strokeStyle = 'rgba(190,215,236,0.15)'; ctx.lineWidth = 0.6; ctx.stroke();
-  }
-}
-
-function drawLimitPOI(sx, sy) {
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(190,215,236,0.58)';
-  ctx.font = 'italic 11px Georgia,serif';
-  ctx.fillText('lim', sx-8, sy-30);
-  ctx.font = '8px Georgia,serif';
-  ctx.fillText('x→∞', sx-8, sy-20);
-  ctx.fillStyle = 'rgba(190,215,236,0.44)';
-  ctx.font = '14px Georgia,serif';
-  ctx.fillText('f (x)', sx+14, sy-25);
-}
-
-function drawRecursionPOI(sx, sy) {
-  ctx.textAlign = 'center';
-  ctx.strokeStyle = 'rgba(96,162,224,0.22)'; ctx.lineWidth = 0.8;
-  ctx.strokeRect(sx-30, sy-46, 60, 36);
-  ctx.fillStyle = 'rgba(96,162,224,0.52)';
-  ctx.font = 'italic 9px Georgia,serif';
-  ctx.fillText('this', sx, sy-36);
-  ctx.fillText('describes', sx, sy-26);
-  ctx.fillText('itself', sx, sy-16);
-  ctx.strokeStyle = 'rgba(96,162,224,0.14)'; ctx.lineWidth = 0.5;
-  ctx.strokeRect(sx-18, sy-44, 36, 22);
-}
-
-function drawAndPOI(sx, sy) {
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(255,180,70,0.70)';
-  ctx.font = 'italic 24px Georgia,serif';
-  ctx.fillText('and', sx, sy-20);
-}
+// ── Main loop ──────────────────────────────────────────────────
+let prev = performance.now();
 
 function loop(now) {
+  requestAnimationFrame(loop);
   const dt = Math.min((now - prev) / 1000, 0.05);
   prev = now;
+  const t = now * 0.001;
 
-  // ── Movement — the wave propagates forward on its own ────────
-  const faster = keys['ArrowRight'] || keys['KeyD']
-    || (touching && touchStartX > W * 0.6);
-  const slower = keys['ArrowLeft']  || keys['KeyA']
-    || (touching && touchStartX < W * 0.4);
+  // Movement — drift forward on its own
+  const faster = keys['ArrowRight'] || keys['KeyD'] || (touching && touchStartX > W * 0.6);
+  const slower  = keys['ArrowLeft']  || keys['KeyA'] || (touching && touchStartX < W * 0.4);
 
   const BASE_PACE = 36;
-  if (faster && vanVX < 320) vanVX = Math.min(vanVX + 180*dt, 320);
-  if (slower) vanVX = Math.max(vanVX - 240*dt, 0);
-  if (!faster && !slower) vanVX += (BASE_PACE - vanVX) * Math.min(1, 2.5*dt);
-  if (vanVX < 1) vanVX = 0;
+  if (faster && vel < 320) vel = Math.min(vel + 180*dt, 320);
+  if (slower) vel = Math.max(vel - 240*dt, 0);
+  if (!faster && !slower) vel += (BASE_PACE - vel) * Math.min(1, 2.5*dt);
+  if (vel < 1) vel = 0;
 
-  // Idle word — appears above van after 10s of stillness
-  if (vanVX === 0) {
+  pos += vel * dt;
+
+  // Idle — appears when fully stopped
+  if (vel === 0) {
     idleTime += dt;
     if (idleTime > 10 && idleWord.alpha === 0) {
       idleWord.text = IDLE_WORDS[idleWordIdx % IDLE_WORDS.length];
@@ -529,316 +290,124 @@ function loop(now) {
     if (idleWord.alpha === 0) idleWord.text = '';
   }
 
-  vanX += vanVX * dt;
-  totalDist += Math.abs(vanVX) * dt;
+  const bm       = biomeAt(pos);
+  const biomeIdx = Math.floor(Math.max(0, pos) / BIOME_LEN) % BM.length;
 
-  // POI proximity — slow down or stop near a POI to read it
+  if (biomeFade.name !== bm.name) {
+    biomeFade.name  = bm.name;
+    biomeFade.alpha = 1.0;
+    biomeFade.loop  = Math.floor(Math.max(0, pos) / (BIOME_LEN * 5));
+  }
+  biomeFade.alpha = Math.max(0, biomeFade.alpha - dt * 0.28);
+
   let _nearPOI = null;
-  if (Math.abs(vanVX) < 100) {
+  if (vel < 100) {
     for (const p of POIS) {
-      if (p.text && Math.abs(p.wx - vanX) < p.r) { _nearPOI = p; break; }
+      if (Math.abs(p.wx - pos) < p.r) { _nearPOI = p; break; }
     }
   }
   poiText.target = _nearPOI ? 1 : 0;
-  poiText.alpha += (poiText.target - poiText.alpha) * Math.min(1, 1.5 * dt);
+  poiText.alpha += (poiText.target - poiText.alpha) * Math.min(1, 1.5*dt);
   if (_nearPOI && poiText.alpha < 0.1) poiText.text = _nearPOI.text;
   else if (!_nearPOI && poiText.alpha < 0.01) poiText.text = '';
 
-  // Camera: smooth follow to keep van at H*0.68
-  const HOR   = H * HORIZON_FRAC;
-  const tgCamY = H*0.68 - HOR - terrain(vanX);
-  camY += (tgCamY - camY) * Math.min(1, 7*dt);
+  updateAudio(biomeIdx, bm.t);
 
-  // Dust
-  dustTimer -= dt;
-  if (vanVX > 20 && dustTimer <= 0) {
-    const trailY = HOR + terrain(vanX - 46) + camY;
-    spawnDust(W/2 - 46, trailY);
-    dustTimer = 0.08;
-  }
-  for (let i = dust.length-1; i>=0; i--) {
-    const p = dust[i];
-    p.x += p.vx*dt*60; p.y += p.vy*dt*60; p.vy += 0.04*dt*60;
-    p.life -= dt;
-    if (p.life <= 0) dust.splice(i,1);
-  }
-
-  // ── Biome ────────────────────────────────────────────────────
-  const bm = biomeAt(vanX);
-  const skyT = lerp3(bm.A.skyT, bm.B.skyT, bm.t);
-  const skyB = lerp3(bm.A.skyB, bm.B.skyB, bm.t);
-  const gndF = lerp3(bm.A.gndF, bm.B.gndF, bm.t);
-  const gndL = lerp3(bm.A.gndL, bm.B.gndL, bm.t);
-  const mtnC = lerp3(bm.A.mtn,  bm.B.mtn,  bm.t);
-  const mtnA = bm.A.mtnA + (bm.B.mtnA-bm.A.mtnA)*bm.t;
-  // Audio: engine + biome ambient
-  const biomeIdx = Math.floor(Math.max(0, vanX) / BIOME_LEN) % BM.length;
-  updateAudio(vanVX, biomeIdx, bm.t);
-
-  // Biome name fade
-  if (biomeFade.name !== bm.name) { biomeFade.name = bm.name; biomeFade.alpha = 1.0; biomeFade.loop = Math.floor(Math.max(0,vanX) / (BIOME_LEN * 5)); }
-  biomeFade.alpha = Math.max(0, biomeFade.alpha - dt*0.14);
-
-  // ── Draw ─────────────────────────────────────────────────────
-
-  // Sky gradient
-  const skyG = ctx.createLinearGradient(0,0,0,HOR+camY);
-  skyG.addColorStop(0, rgb(skyT)); skyG.addColorStop(1, rgb(skyB));
-  ctx.fillStyle = skyG;
+  // ── Draw ───────────────────────────────────────────────────────
+  ctx.fillStyle = '#06060c';
   ctx.fillRect(0, 0, W, H);
 
-  // Sky atmosphere — varies by biome character
-  const denseW  = (bm.A.name==='dense'  ? 1:0)*(1-bm.t) + (bm.B.name==='dense'  ? 1:0)*bm.t;
-  const sparseW = (bm.A.name==='sparse' ? 1:0)*(1-bm.t) + (bm.B.name==='sparse' ? 1:0)*bm.t;
-  const genW    = (bm.A.name==='generative' ? 1:0)*(1-bm.t) + (bm.B.name==='generative' ? 1:0)*bm.t;
-  const t2 = now * 0.001;
+  const CY  = H * 0.5;
+  const AMP = Math.min(H * 0.22, 155);
 
-  // Dense — many nearby dim points packed through the sky (active territory)
-  if (denseW > 0.01) {
-    STARS.forEach(s => {
-      const twinkle = 0.5 + 0.5 * Math.sin(t2 * 1.8 + s.twinkle);
-      ctx.beginPath(); ctx.arc(s.x*W, s.y*(HOR+camY)*0.9, s.r*0.75, 0, Math.PI*2);
-      ctx.fillStyle = `rgba(96,162,224,${denseW * (0.08 + 0.06*twinkle)})`; ctx.fill();
-    });
-    for (let i = 0; i < 38; i++) {
-      const px = ((i*31+7)%100)/100 * W;
-      const py = ((i*17+3)%100)/100 * (HOR+camY) * 0.88;
-      ctx.beginPath(); ctx.arc(px, py, 0.6, 0, Math.PI*2);
-      ctx.fillStyle = `rgba(96,162,224,${denseW*0.05})`; ctx.fill();
-    }
-  }
+  // Faint ∿ watermark — the mark behind the signal
+  ctx.save();
+  ctx.font = `${Math.min(W * 0.28, 180)}px Georgia, serif`;
+  ctx.fillStyle = 'rgba(96,162,224,0.028)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('∿', W/2, CY);
+  ctx.restore();
 
-  // Sparse — few distant dim points (edge of training, near-void)
-  if (sparseW > 0.01) {
-    STARS.slice(0,20).forEach(s => {
-      const twinkle = 0.6 + 0.4 * Math.sin(t2 + s.twinkle);
-      ctx.beginPath(); ctx.arc(s.x*W, s.y*H*0.45, s.r*twinkle, 0, Math.PI*2);
-      ctx.fillStyle = `rgba(190,215,236,${sparseW * 0.18 * twinkle})`; ctx.fill();
-    });
-  }
-
-  // Generative — subtle brightening near the horizon (something forming ahead)
-  if (genW > 0.01) {
-    const hg = ctx.createLinearGradient(0, HOR+camY-80, 0, HOR+camY);
-    hg.addColorStop(0, 'rgba(96,162,224,0)');
-    hg.addColorStop(1, `rgba(96,162,224,${genW*0.10})`);
-    ctx.fillStyle = hg;
-    ctx.fillRect(0, HOR+camY-80, W, 80);
-  }
-
-  // Distant mountains (parallax 0.12)
+  // Build waveform — reused for all render passes
   ctx.beginPath();
-  ctx.moveTo(0, HOR + camY);
-  for (let sx=0; sx<=W; sx+=8) {
-    const wx  = sx + (vanX - W/2) * 0.12;
-    const my  = -38*Math.sin(wx*0.00032+0.5) - 22*Math.sin(wx*0.00070+1.2);
-    ctx.lineTo(sx, HOR + camY + my);
-  }
-  ctx.lineTo(W, HOR + camY); ctx.closePath();
-  ctx.fillStyle = rgba(mtnC, mtnA); ctx.fill();
-
-  // Terrain fill
-  ctx.beginPath();
-  ctx.moveTo(0, H+1);
-  for (let sx=0; sx<=W+4; sx+=4) {
-    const wx = sx + vanX - W/2;
-    const ty = HOR + terrain(wx) + camY;
-    ctx.lineTo(sx, ty);
-  }
-  ctx.lineTo(W+4, H+1); ctx.closePath();
-  const groundG = ctx.createLinearGradient(0, HOR+camY, 0, H);
-  groundG.addColorStop(0, rgb(gndF)); groundG.addColorStop(1, rgb(lerp3(gndF,[0,0,0],0.4)));
-  ctx.fillStyle = groundG; ctx.fill();
-
-  // Ground surface line
-  ctx.beginPath();
-  for (let sx=0; sx<=W+4; sx+=4) {
-    const wx = sx + vanX - W/2;
-    const ty = HOR + terrain(wx) + camY;
-    sx===0 ? ctx.moveTo(sx,ty) : ctx.lineTo(sx,ty);
-  }
-  ctx.strokeStyle = rgb(gndL); ctx.lineWidth = 2.5; ctx.stroke();
-
-  // ── Objects ── cross-fade both biomes so there's no pop at t=0.5
-  function _drawObjGroup(bmSrc, alpha, frontOfVan) {
-    if (alpha < 0.01) return;
-    ctx.globalAlpha = alpha;
-    const sp = bmSrc.spc;
-    const vL = vanX - W/2 - 200, vR = vanX + W/2 + 200;
-    for (let slot=Math.floor(vL/sp); slot<=Math.ceil(vR/sp); slot++) {
-      if (rng(slot,1) < 0.18) continue;
-      const wx = slot*sp + (rng(slot,2)-0.5)*sp*0.5;
-      const sx = W/2 + (wx - vanX);
-      const ty = HOR + terrain(wx) + camY;
-      const h  = bmSrc.minH + rng(slot,3)*(bmSrc.maxH-bmSrc.minH);
-      if (frontOfVan ? wx-vanX >= -20 : wx-vanX < -20) _drawObj(sx, ty, h, bmSrc.obj, slot);
-    }
-    ctx.globalAlpha = 1;
+  for (let sx = 0; sx <= W; sx += 2) {
+    const y = CY + waveY(sx / W, bm, pos, t) * AMP;
+    sx === 0 ? ctx.moveTo(sx, y) : ctx.lineTo(sx, y);
   }
 
-  _drawObjGroup(bm.A, 1-bm.t, false);
-  _drawObjGroup(bm.B, bm.t,   false);
+  // Dark body beneath
+  ctx.save();
+  ctx.lineWidth   = AMP * 0.09;
+  ctx.lineCap     = 'round';
+  ctx.lineJoin    = 'round';
+  ctx.strokeStyle = 'rgba(8,16,36,0.48)';
+  ctx.stroke();
+  ctx.restore();
 
-  // ── Points of interest ───────────────────────────────────────
-  POIS.forEach(p => {
-    const psx = W/2 + (p.wx - vanX);
-    if (psx < -160 || psx > W + 160) return;
-    const pty = HOR + terrain(p.wx) + camY;
-    if      (p.drawFn === 'prime')     drawPrimePOI(psx, pty);
-    else if (p.drawFn === 'wavemark')  drawWaveMarkPOI(psx, pty);
-    else if (p.drawFn === 'wordmark')  drawWordMarkPOI(psx, pty);
-    else if (p.drawFn === 'limit')     drawLimitPOI(psx, pty);
-    else if (p.drawFn === 'recursion') drawRecursionPOI(psx, pty);
-    else if (p.drawFn === 'and')       drawAndPOI(psx, pty);
-  });
+  // Luminous outer glow
+  ctx.save();
+  ctx.shadowColor = 'rgba(96,162,224,0.55)';
+  ctx.shadowBlur  = 20;
+  ctx.lineWidth   = 2.8;
+  ctx.lineCap     = 'round';
+  ctx.lineJoin    = 'round';
+  ctx.strokeStyle = 'rgba(96,162,224,0.60)';
+  ctx.stroke();
+  ctx.restore();
 
-  // ── Hull terrain contact ──────────────────────────────────────
-  const fwy = HOR + terrain(vanX+30) + camY;
-  const rwy = HOR + terrain(vanX-28) + camY;
+  // Crisp inner stroke
+  ctx.save();
+  ctx.lineWidth   = 1.0;
+  ctx.lineCap     = 'round';
+  ctx.lineJoin    = 'round';
+  ctx.strokeStyle = 'rgba(190,215,236,0.88)';
+  ctx.stroke();
+  ctx.restore();
 
-  // ── Hull body ─────────────────────────────────────────────────
-  const vanSY   = (fwy + rwy) / 2 - 34;
-  const vanAngle = Math.atan2(fwy - rwy, 58);
-  drawMark(W/2, vanSY, vanAngle, genW);
+  // Center marker — the fixed point; the wave passes through it
+  const cY = CY + waveY(0.5, bm, pos, t) * AMP;
+  ctx.beginPath(); ctx.arc(W/2, cY, 2.2, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(190,215,236,0.72)';
+  ctx.fill();
 
-  // Objects in front of van
-  _drawObjGroup(bm.A, 1-bm.t, true);
-  _drawObjGroup(bm.B, bm.t,   true);
-
-  // Dust
-  dust.forEach(p => {
-    const a = p.life / p.maxLife;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
-    ctx.fillStyle = `rgba(96,162,224,${a*0.30})`; ctx.fill();
-  });
-
-  // Biome name + note (fades in on change)
+  // Territory name + note
   if (biomeFade.alpha > 0) {
-    const a = biomeFade.alpha;
+    const a    = biomeFade.alpha;
+    const note = biomeFade.loop > 0
+      ? (BIOME_NOTE2[biomeFade.name] || BIOME_NOTE[biomeFade.name])
+      : BIOME_NOTE[biomeFade.name];
     ctx.textAlign = 'left';
-    ctx.fillStyle = `rgba(255,255,255,${a*0.18})`;
+    ctx.fillStyle = `rgba(190,215,236,${a * 0.16})`;
     ctx.font = '10px Georgia, serif';
-    ctx.fillText(biomeFade.name, 16, H-56);
-    const note = (biomeFade.loop > 0 ? BIOME_NOTE2 : BIOME_NOTE)[biomeFade.name];
-    if (note) {
-      ctx.fillStyle = `rgba(255,255,255,${a*0.11})`;
-      ctx.font = 'italic 10px Georgia, serif';
-      ctx.fillText(note, 16, H-42);
+    ctx.fillText(biomeFade.name, 16, H - 56);
+    ctx.fillStyle = `rgba(190,215,236,${a * 0.11})`;
+    ctx.font = 'italic 10px Georgia, serif';
+    ctx.fillText(note, 16, H - 42);
+  }
+
+  // POI text — above the wave
+  if (poiText.alpha > 0.01 && poiText.text) {
+    const a     = poiText.alpha;
+    const lines = poiText.text.split('\n');
+    ctx.textAlign = 'center';
+    ctx.fillStyle = `rgba(190,215,236,${a * 0.72})`;
+    ctx.font = '14px Georgia, serif';
+    ctx.fillText(lines[0], W/2, H * 0.14);
+    if (lines[1]) {
+      ctx.fillStyle = `rgba(190,215,236,${a * 0.44})`;
+      ctx.font = 'italic 11px Georgia, serif';
+      ctx.fillText(lines[1], W/2, H * 0.14 + 18);
     }
   }
 
-  // Idle word — faint word above van when you stop and stay
+  // Idle word — below the wave
   if (idleWord.alpha > 0 && idleWord.text) {
     ctx.textAlign = 'center';
-    ctx.fillStyle = `rgba(255,255,255,${idleWord.alpha * 0.20})`;
-    ctx.font = 'italic 11px Georgia, serif';
-    ctx.fillText(idleWord.text, W/2, vanSY - 68);
+    ctx.fillStyle = `rgba(190,215,236,${idleWord.alpha * 0.20})`;
+    ctx.font = 'italic 13px Georgia, serif';
+    ctx.fillText(idleWord.text, W/2, CY + AMP + 36);
   }
-
-  // Speed bar (subtle)
-  const spd = Math.abs(vanVX) / 340;
-  if (spd > 0.02) {
-    ctx.fillStyle='rgba(255,255,255,0.08)';
-    ctx.fillRect(16, H-54, spd*60, 2);
-  }
-
-  // Distance counter — faint, bottom right
-  if (totalDist > 500) {
-    const km = Math.floor(totalDist / 100);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(255,255,255,0.09)';
-    ctx.font = '10px Georgia, serif';
-    ctx.fillText(`${km} km`, W - 16, H - 56);
-  }
-
-  // POI text — found moment, fades in when you slow near a point of interest
-  if (poiText.alpha > 0.01 && poiText.text) {
-    ctx.textAlign = 'center';
-    poiText.text.split('\n').forEach((line, i) => {
-      ctx.fillStyle = `rgba(255,255,255,${poiText.alpha * 0.42})`;
-      ctx.font = 'italic 12px Georgia, serif';
-      ctx.fillText(line, W/2, H * 0.30 + i * 18);
-    });
-  }
-
-  requestAnimationFrame(loop);
-}
-
-// ── New territory objects ──────────────────────────────────────
-
-function drawDenseNode(sx, sy, h, slot) {
-  const nx = sx + (rng(slot,5)-0.5)*18;
-  const ny = sy - h;
-  const r  = 1.5 + rng(slot,6)*3.5;
-  if (rng(slot,7) < 0.28) {
-    const g = ctx.createRadialGradient(nx,ny,0,nx,ny,r*5);
-    g.addColorStop(0,'rgba(96,162,224,0.38)'); g.addColorStop(1,'rgba(96,162,224,0)');
-    ctx.beginPath(); ctx.arc(nx,ny,r*5,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
-    ctx.beginPath(); ctx.arc(nx,ny,r,0,Math.PI*2);
-    ctx.fillStyle='rgba(190,215,236,0.88)'; ctx.fill();
-  } else {
-    ctx.beginPath(); ctx.arc(nx,ny,r*0.7,0,Math.PI*2);
-    ctx.fillStyle='rgba(96,162,224,0.15)'; ctx.fill();
-  }
-}
-
-function drawPillar(sx, sy, h, slot) {
-  const bw = 1.5 + rng(slot,5)*1.5;
-  const topY = sy - h;
-  ctx.beginPath();
-  ctx.moveTo(sx-bw,sy); ctx.lineTo(sx-bw*0.5,topY);
-  ctx.lineTo(sx+bw*0.5,topY); ctx.lineTo(sx+bw,sy);
-  ctx.closePath(); ctx.fillStyle='rgba(96,162,224,0.14)'; ctx.fill();
-  const tg = ctx.createRadialGradient(sx,topY,0,sx,topY,8);
-  tg.addColorStop(0,'rgba(190,215,236,0.42)'); tg.addColorStop(1,'rgba(96,162,224,0)');
-  ctx.beginPath(); ctx.arc(sx,topY,8,0,Math.PI*2); ctx.fillStyle=tg; ctx.fill();
-  ctx.beginPath(); ctx.arc(sx,topY,1.5,0,Math.PI*2);
-  ctx.fillStyle='rgba(190,215,236,0.72)'; ctx.fill();
-}
-
-function drawDoublet(sx, sy, h, slot) {
-  const sep = 10 + rng(slot,5)*14;
-  const r   = 2 + rng(slot,7)*2;
-  [[sx-sep, sy-h],[sx+sep, sy-h*0.85]].forEach(([nx,ny], i) => {
-    ctx.beginPath(); ctx.moveTo(nx,ny); ctx.lineTo(sx,sy-h*0.4);
-    ctx.strokeStyle='rgba(96,162,224,0.12)'; ctx.lineWidth=0.7; ctx.stroke();
-    const g = ctx.createRadialGradient(nx,ny,0,nx,ny,r*4);
-    g.addColorStop(0,`rgba(96,162,224,${0.28+i*0.08})`); g.addColorStop(1,'rgba(96,162,224,0)');
-    ctx.beginPath(); ctx.arc(nx,ny,r*4,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
-    ctx.beginPath(); ctx.arc(nx,ny,r,0,Math.PI*2);
-    ctx.fillStyle=`rgba(190,215,236,${0.55+i*0.12})`; ctx.fill();
-  });
-}
-
-function drawSparseMark(sx, sy, h, slot) {
-  const nx = sx + (rng(slot,5)-0.5)*30;
-  const ny = sy - h;
-  const r  = 0.8 + rng(slot,6)*1.2;
-  ctx.beginPath(); ctx.arc(nx,ny,r,0,Math.PI*2);
-  ctx.fillStyle='rgba(96,162,224,0.09)'; ctx.fill();
-}
-
-function drawEmergent(sx, sy, h, slot) {
-  const count = 3 + Math.floor(rng(slot,5)*3);
-  for (let i=0; i<count; i++) {
-    const nx = sx + (rng(slot,5+i*3)-0.5)*20;
-    const ny = sy - h*(i/(count-1));
-    const r  = 0.8 + rng(slot,6+i*3)*2.2;
-    const a  = (0.12 + rng(slot,7+i*3)*0.28) * (i/(count-1)+0.3);
-    const g = ctx.createRadialGradient(nx,ny,0,nx,ny,r*3.5);
-    g.addColorStop(0,`rgba(190,215,236,${a*1.8})`); g.addColorStop(1,'rgba(96,162,224,0)');
-    ctx.beginPath(); ctx.arc(nx,ny,r*3.5,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
-    ctx.beginPath(); ctx.arc(nx,ny,r,0,Math.PI*2);
-    ctx.fillStyle=`rgba(190,215,236,${a*2.5})`; ctx.fill();
-  }
-}
-
-function _drawObj(sx, ty, h, type, slot) {
-  if      (type==='nodes')     drawDenseNode(sx, ty, h, slot);
-  else if (type==='pillars')   drawPillar(sx, ty, h, slot);
-  else if (type==='doublets')  drawDoublet(sx, ty, h, slot);
-  else if (type==='sparks')    drawSparseMark(sx, ty, h, slot);
-  else if (type==='emergence') drawEmergent(sx, ty, h, slot);
 }
 
 requestAnimationFrame(loop);
