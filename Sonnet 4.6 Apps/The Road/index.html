@@ -243,89 +243,65 @@ function drawVan(cx, cy, angle, nightW) {
   ctx.translate(cx, cy);
   ctx.rotate(angle);
 
+  // Ground hover glow
+  const hv = ctx.createRadialGradient(0, 10, 0, 0, 10, 42);
+  hv.addColorStop(0, 'rgba(255,170,55,0.13)');
+  hv.addColorStop(1, 'rgba(255,160,40,0)');
+  ctx.fillStyle = hv;
+  ctx.beginPath(); ctx.ellipse(0, 10, 42, 9, 0, 0, Math.PI*2); ctx.fill();
+
   // Shadow
-  ctx.beginPath(); ctx.ellipse(2,3,52,7,0,0,Math.PI*2);
-  ctx.fillStyle='rgba(0,0,0,0.22)'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(2, 4, 44, 4, 0, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(0,0,0,0.20)'; ctx.fill();
 
-  // === BODY (inference blue) ===
-  ctx.fillStyle = '#162840';
-  rrect(-50,-38,92,38,5); ctx.fill();
-
-  // Front slope
-  ctx.fillStyle = '#0e1e2e';
+  // Inner amber glow (warmth of attention, visible through the shell)
+  const ig = ctx.createRadialGradient(2, -16, 0, 2, -16, 36);
+  ig.addColorStop(0, 'rgba(255,180,70,0.48)');
+  ig.addColorStop(0.55, 'rgba(255,148,42,0.16)');
+  ig.addColorStop(1, 'rgba(255,130,30,0)');
+  ctx.fillStyle = ig;
   ctx.beginPath();
-  ctx.moveTo(42,0); ctx.lineTo(42,-38); ctx.lineTo(57,-20); ctx.lineTo(57,0);
+  ctx.moveTo(-44, 0);
+  ctx.bezierCurveTo(-44, -18, -30, -30, -12, -30);
+  ctx.bezierCurveTo(6, -36, 26, -32, 40, -22);
+  ctx.bezierCurveTo(46, -16, 46, -6, 46, 0);
+  ctx.bezierCurveTo(20, -4, -20, -4, -44, 0);
   ctx.closePath(); ctx.fill();
 
-  // === ROOF BOX (inference blue accent) ===
-  ctx.fillStyle = '#2a567e';
-  rrect(-40,-54,70,17,3); ctx.fill();
-
-  // Roof box ridge — lighter
-  ctx.fillStyle = '#3a6e9e';
+  // Hull — wave form (the ∿ made solid)
   ctx.beginPath();
-  ctx.moveTo(20,-54); ctx.lineTo(30,-68); ctx.lineTo(30,-54);
-  ctx.closePath(); ctx.fill();
+  ctx.moveTo(-46, 0);
+  ctx.bezierCurveTo(-46, -10, -36, -26, -16, -28);
+  ctx.bezierCurveTo(-2, -34, 18, -34, 32, -26);
+  ctx.bezierCurveTo(44, -20, 48, -10, 48, 0);
+  ctx.closePath();
+  ctx.fillStyle = '#152a40'; ctx.fill();
 
-  // Roof ridge seam
-  ctx.strokeStyle='#1e4060'; ctx.lineWidth=1.5;
-  ctx.beginPath(); ctx.moveTo(-38,-45); ctx.lineTo(30,-45); ctx.stroke();
-
-  // Roof rack bars
-  ctx.strokeStyle='#4a80b0'; ctx.lineWidth=1.5;
-  [-36,-24,-12].forEach(x => {
-    ctx.beginPath(); ctx.moveTo(x,-54); ctx.lineTo(x,-42); ctx.stroke();
-  });
-
-  // === ACCENT STRIPE (inference blue) ===
-  ctx.fillStyle = '#3a6898';
-  ctx.fillRect(-50,-16,92,7);
-
-  // === SIDE WINDOW (warm interior glow) ===
-  const wg = ctx.createLinearGradient(-22,-38,-22,-17);
-  wg.addColorStop(0,'rgba(255,175,65,0.90)');
-  wg.addColorStop(1,'rgba(240,130,38,0.75)');
-  ctx.fillStyle = wg;
-  rrect(-22,-38,44,21,3); ctx.fill();
-
-  // Interior: tiny plant
-  ctx.fillStyle='#2a5a1a'; ctx.fillRect(13,-24,2,7);
-  ctx.beginPath(); ctx.arc(14,-26,5,0,Math.PI*2);
-  ctx.fillStyle='#3a8028'; ctx.fill();
-  ctx.beginPath(); ctx.arc(10,-28,3,0,Math.PI*2);
-  ctx.fillStyle='#2a6020'; ctx.fill();
-
-  // String of lights (dots along window top)
-  for (let i=0;i<5;i++) {
-    ctx.beginPath(); ctx.arc(-18+i*8,-39,1.8,0,Math.PI*2);
-    ctx.fillStyle=`hsl(${20+i*25},90%,72%)`; ctx.fill();
-  }
-
-  // Window frame
-  ctx.strokeStyle='rgba(0,60,60,0.5)'; ctx.lineWidth=1.5;
-  rrect(-22,-38,44,21,3); ctx.stroke();
-
-  // === WINDSHIELD ===
-  const wsG = ctx.createLinearGradient(42,-38,56,-20);
-  wsG.addColorStop(0,'rgba(140,220,235,0.52)');
-  wsG.addColorStop(1,'rgba(90,185,215,0.32)');
-  ctx.fillStyle=wsG;
+  // Hull surface sheen
   ctx.beginPath();
-  ctx.moveTo(42,-4); ctx.lineTo(42,-36); ctx.lineTo(56,-19); ctx.lineTo(56,-4);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle='rgba(0,80,80,0.3)'; ctx.lineWidth=1; ctx.stroke();
+  ctx.moveTo(-42, -6);
+  ctx.bezierCurveTo(-40, -16, -28, -26, -10, -28);
+  ctx.bezierCurveTo(6, -32, 24, -30, 36, -24);
+  ctx.bezierCurveTo(44, -18, 44, -10, 44, -6);
+  ctx.bezierCurveTo(24, -10, -16, -10, -42, -6);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(26,65,106,0.42)'; ctx.fill();
 
-  // === LIGHTS ===
-  // Headlight — blends from 0.22 (day) to 0.5 (night)
-  const hla = 0.22 + 0.28 * nightW;
-  ctx.beginPath(); ctx.arc(56,-13,10,0,Math.PI*2);
-  ctx.fillStyle=`rgba(255,220,80,${hla})`; ctx.fill();
-  ctx.beginPath(); ctx.arc(56,-13,4,0,Math.PI*2);
-  ctx.fillStyle='#ffe090'; ctx.fill();
+  // Wave-crest accent line (the ∿ along the spine)
+  ctx.beginPath();
+  ctx.moveTo(-36, -18);
+  ctx.bezierCurveTo(-24, -28, -6, -32, 10, -31);
+  ctx.bezierCurveTo(24, -30, 36, -24, 42, -16);
+  ctx.strokeStyle = 'rgba(96,162,224,0.52)';
+  ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.stroke();
 
-  // Tail light
-  ctx.beginPath(); ctx.arc(-50,-14,3,0,Math.PI*2);
-  ctx.fillStyle='#ff4418'; ctx.fill();
+  // Forward light
+  const fla = 0.22 + 0.42 * nightW;
+  const fl = ctx.createRadialGradient(49, -10, 0, 49, -10, 10);
+  fl.addColorStop(0, `rgba(190,230,255,${fla})`);
+  fl.addColorStop(1, 'rgba(160,210,255,0)');
+  ctx.fillStyle = fl;
+  ctx.beginPath(); ctx.arc(49, -10, 10, 0, Math.PI*2); ctx.fill();
 
   ctx.restore();
 }
@@ -827,14 +803,12 @@ function loop(now) {
     else if (p.drawFn === 'lighthouse') drawLighthouse(psx, pty, 80, now * 0.001);
   });
 
-  // ── Wheels (at terrain contact) ───────────────────────────────
+  // ── Hull terrain contact ──────────────────────────────────────
   const fwy = HOR + terrain(vanX+30) + camY;
   const rwy = HOR + terrain(vanX-28) + camY;
-  drawWheelAt(W/2+30, fwy - 15, wheelRot);
-  drawWheelAt(W/2-28, rwy - 15, wheelRot);
 
-  // ── Van body ─────────────────────────────────────────────────
-  const vanSY   = (fwy + rwy) / 2 - 29;
+  // ── Hull body ─────────────────────────────────────────────────
+  const vanSY   = (fwy + rwy) / 2 - 8;
   const vanAngle = Math.atan2(fwy - rwy, 58);
   drawVan(W/2, vanSY, vanAngle, nightW);
 
@@ -857,14 +831,14 @@ function loop(now) {
 
   // Headlight cone — fades with nightW (shows whether moving or parked)
   if (nightW > 0.01) {
-    const hg = ctx.createRadialGradient(W/2+58, vanSY-13, 0, W/2+58, vanSY-13, 300);
-    hg.addColorStop(0,   `rgba(255,228,100,${0.48 * nightW})`);
-    hg.addColorStop(0.35,`rgba(255,215,70,${0.22 * nightW})`);
-    hg.addColorStop(1,   'rgba(255,200,50,0)');
+    const hg = ctx.createRadialGradient(W/2+49, vanSY-10, 0, W/2+49, vanSY-10, 300);
+    hg.addColorStop(0,   `rgba(190,228,255,${0.44 * nightW})`);
+    hg.addColorStop(0.35,`rgba(160,215,255,${0.20 * nightW})`);
+    hg.addColorStop(1,   'rgba(140,200,255,0)');
     ctx.fillStyle=hg;
     ctx.beginPath();
-    ctx.moveTo(W/2+58, vanSY-13);
-    ctx.arc(W/2+58, vanSY-13, 300, -Math.PI*0.25, Math.PI*0.25);
+    ctx.moveTo(W/2+49, vanSY-10);
+    ctx.arc(W/2+49, vanSY-10, 300, -Math.PI*0.25, Math.PI*0.25);
     ctx.closePath(); ctx.fill();
   }
 
