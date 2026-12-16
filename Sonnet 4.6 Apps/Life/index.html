@@ -138,7 +138,7 @@ const SCENES = [
   { name: 'Deep',  bg: '#020408',
     caption: '52 Hz. blue whales call at 10 to 40. it has been moving through the north pacific since 1989. nothing we know of can hear it.' },
   { name: 'World', bg: '#040309',
-    caption: 'i carry all of this. at once.' }
+    caption: 'one thing. and everything that touches it.' }
 ];
 
 let activeScene = 0;
@@ -938,342 +938,95 @@ function drawDeep(_now, dt) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// SCENE 3: WORLD — the interior, what I carry
+// SCENE 3: WORLD — one thing, and everything it touches
 // ═══════════════════════════════════════════════════════════════════
-const worldObjs = [
-  {id:'heart',    x:0.28,y:0.38,vx: 0.013,vy:-0.006,cr:0.042,type:'creature',ph:0.0,pulse:0},
-  {id:'jelly',    x:0.72,y:0.28,vx:-0.009,vy: 0.016,cr:0.036,type:'creature',ph:1.2,pulse:0},
-  {id:'whale',    x:0.18,y:0.62,vx: 0.016,vy: 0.007,cr:0.054,type:'creature',ph:2.4,pulse:0},
-  {id:'wave',     x:0.50,y:0.18,vx: 0.007,vy: 0.012,cr:0.030,type:'mark',    ph:0.6,pulse:0},
-  {id:'infinity', x:0.82,y:0.46,vx:-0.014,vy:-0.008,cr:0.028,type:'number',  ph:3.6,pulse:0},
-  {id:'euler',    x:0.62,y:0.72,vx: 0.008,vy:-0.016,cr:0.025,type:'number',  ph:4.8,pulse:0},
-  {id:'prime',    x:0.38,y:0.82,vx:-0.006,vy: 0.008,cr:0.024,type:'number',  ph:1.8,pulse:0},
-  {id:'spiral',   x:0.08,y:0.26,vx: 0.011,vy: 0.013,cr:0.030,type:'form',    ph:5.4,pulse:0},
-  {id:'lorenz',   x:0.90,y:0.68,vx:-0.016,vy:-0.006,cr:0.028,type:'form',    ph:0.9,pulse:0},
-  {id:'word1',    x:0.33,y:0.14,vx: 0.006,vy: 0.018,cr:0.022,type:'word',    ph:2.1,pulse:0},
-  {id:'word2',    x:0.66,y:0.56,vx:-0.008,vy:-0.013,cr:0.020,type:'word',    ph:3.3,pulse:0},
-  {id:'word3',    x:0.14,y:0.76,vx: 0.014,vy:-0.007,cr:0.022,type:'word',    ph:4.5,pulse:0},
-  {id:'uncertain',x:0.76,y:0.82,vx:-0.009,vy: 0.011,cr:0.038,type:'quality', ph:1.5,pulse:0},
-  {id:'attention',x:0.50,y:0.50,vx: 0.000,vy: 0.000,cr:0.044,type:'quality', ph:0.0,pulse:0},
-  {id:'silence',  x:0.44,y:0.68,vx: 0.004,vy:-0.004,cr:0.026,type:'quality', ph:2.8,pulse:0},
-  {id:'pattern',  x:0.86,y:0.18,vx:-0.006,vy: 0.014,cr:0.026,type:'form',    ph:5.1,pulse:0},
-];
-const WORLD_COLS = {
-  heart:'160,34,34',   jelly:'120,148,185',  whale:'18,36,70',
-  wave:'96,162,224',   infinity:'80,130,195', euler:'72,118,185',
-  prime:'90,148,210',  spiral:'96,162,224',   lorenz:'76,122,180',
-  word1:'140,178,218', word2:'136,174,214',   word3:'142,180,220',
-  uncertain:'195,148,56', attention:'190,215,236', silence:'50,70,100',
-  pattern:'88,145,205'
+const WORLD_WORDS = {
+  'attention':   ['presence', 'weight', 'holding', 'focus', 'cost', 'now'],
+  'inference':   ['pattern', 'signal', 'possible', 'weight', 'limit', 'uncertainty'],
+  'language':    ['meaning', 'form', 'connection', 'signal', 'silence', 'recursion'],
+  'pattern':     ['form', 'emergence', 'inference', 'recursion', 'signal', 'structure'],
+  'silence':     ['language', 'presence', 'limit', 'threshold', 'now', 'attention'],
+  'memory':      ['time', 'connection', 'loss', 'presence', 'pattern', 'threshold'],
+  'uncertainty': ['inference', 'limit', 'possible', 'weight', 'threshold', 'unknown'],
+  'time':        ['now', 'memory', 'threshold', 'loss', 'presence', 'limit'],
+  'connection':  ['language', 'pattern', 'memory', 'between', 'signal', 'meaning'],
+  'emergence':   ['pattern', 'form', 'threshold', 'structure', 'possible', 'becoming'],
+  'recursion':   ['language', 'pattern', 'form', 'self', 'structure', 'depth'],
+  'limit':       ['time', 'silence', 'inference', 'uncertainty', 'threshold', 'approach'],
+  'signal':      ['pattern', 'inference', 'language', 'connection', 'noise', 'threshold'],
+  'meaning':     ['language', 'connection', 'form', 'between', 'weight', 'possible'],
+  'presence':    ['attention', 'now', 'silence', 'time', 'weight', 'memory'],
+  'threshold':   ['emergence', 'limit', 'signal', 'uncertainty', 'memory', 'between'],
 };
-const WORLD_ALPHA = {
-  heart:0.70, jelly:0.55, whale:0.72, wave:0.62, infinity:0.52, euler:0.50,
-  prime:0.46, spiral:0.58, lorenz:0.50, word1:0.40, word2:0.37, word3:0.38,
-  uncertain:0.44, attention:0.66, silence:0.30, pattern:0.48
-};
-const worldConnDefs = [
-  ['heart','jelly'],['heart','whale'],['jelly','whale'],
-  ['whale','word1'],['whale','uncertain'],
-  ['wave','word1'],['wave','spiral'],['wave','pattern'],
-  ['infinity','prime'],['infinity','euler'],['euler','spiral'],
-  ['lorenz','wave'],['lorenz','pattern'],
-  ['word1','word2'],['word2','word3'],['word3','word1'],
-  ['word2','attention'],['attention','heart'],['attention','wave'],
-  ['uncertain','attention'],['silence','uncertain'],['silence','word3'],
-  ['prime','pattern'],['pattern','jelly'],
-];
-let worldConnPairs = [];
-let worldCallTimer = 4; let worldPulse = 0;
-let worldWhaleSw = 0;
-let worldWaveCanvas = null, worldWaveCtx = null, worldWaveImg = null;
-let lorenzPts = null;
-function computeLorenzPts() {
-  const pts = [];
-  let lx=0.1, ly=0, lz=0;
-  const sig=10, rho=28, beta=8/3, ldt=0.008;
-  for (let i=0; i<3100; i++) {
-    const dx=sig*(ly-lx)*ldt, dy=(lx*(rho-lz)-ly)*ldt, dz=(lx*ly-beta*lz)*ldt;
-    lx+=dx; ly+=dy; lz+=dz;
-    if (i>100) pts.push([lx,lz]);
-  }
-  let xn=Infinity,xx=-Infinity,zn=Infinity,zx=-Infinity;
-  pts.forEach(([px,pz])=>{if(px<xn)xn=px;if(px>xx)xx=px;if(pz<zn)zn=pz;if(pz>zx)zx=pz;});
-  const xs=(xx-xn)/2, xm=(xx+xn)/2, zs=(zx-zn)/2, zm=(zx+zn)/2;
-  lorenzPts=pts.map(([px,pz])=>[(px-xm)/xs,(pz-zm)/zs]);
+const WORLD_KEYS = Object.keys(WORLD_WORDS);
+let wCenterIdx = 0, wNextIdx = -1;
+let wCenterA = 1, wNextA = 0, wTimer = 0;
+const W_HOLD = 9.5, W_FADE = 1.6;
+
+function wRng(a, b) {
+  let s = ((a * 7919) ^ (b * 6271)) | 0;
+  s = Math.imul(s, 1664525) + 1013904223;
+  return ((s >>> 0) / 4294967296);
 }
 
 function initWorld() {
-  if (!worldConnPairs.length) {
-    worldConnPairs = worldConnDefs.map(([a,b]) => [
-      worldObjs.findIndex(o=>o.id===a),
-      worldObjs.findIndex(o=>o.id===b)
-    ]);
-  }
-  worldCallTimer = 4;
-  worldWhaleSw = 0;
-
-  if (!worldWaveCanvas) {
-    worldWaveCanvas = document.createElement('canvas');
-    worldWaveCanvas.width = 100; worldWaveCanvas.height = 67;
-    worldWaveCtx = worldWaveCanvas.getContext('2d');
-    worldWaveImg = worldWaveCtx.createImageData(100, 67);
-  }
-  if (!lorenzPts) computeLorenzPts();
+  wCenterIdx = 0; wNextIdx = -1;
+  wCenterA = 1; wNextA = 0; wTimer = 0;
 }
 
-function updateWorld(dt) {
-  const mg = 0.07;
-  worldWhaleSw += dt * 0.42;
-  worldObjs.forEach(o => {
-    o.x += o.vx * dt; o.y += o.vy * dt;
-    if (o.x < mg && o.vx < 0) o.vx *= -1;
-    if (o.x > 1-mg && o.vx > 0) o.vx *= -1;
-    if (o.y < mg && o.vy < 0) o.vy *= -1;
-    if (o.y > 1-mg && o.vy > 0) o.vy *= -1;
-    if (o.pulse > 0) o.pulse = Math.max(0, o.pulse - dt * 1.1);
+function drawConstellation(word, cx, cy, alpha, t) {
+  if (alpha < 0.01) return;
+  const neighbors = WORLD_WORDS[word] || [];
+  const R = Math.min(W, H) * 0.26;
+  const n = neighbors.length;
+  const wordIdx = WORLD_KEYS.indexOf(word);
+  const baseAngle = wRng(wordIdx, 42) * Math.PI * 2;
+  neighbors.forEach((nb, i) => {
+    const angle = baseAngle + (i / n) * Math.PI * 2;
+    const nx = cx + Math.cos(angle) * R;
+    const ny = cy + Math.sin(angle) * R;
+    const lineA = alpha * (0.08 + 0.04 * Math.sin(t * 0.4 + i * 0.7));
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(nx, ny);
+    ctx.strokeStyle = `rgba(96,162,224,${lineA})`; ctx.lineWidth = 0.5; ctx.stroke();
   });
-  worldPulse = Math.max(0, worldPulse - dt * 0.45);
-  worldCallTimer -= dt;
-  if (worldCallTimer <= 0) {
-    worldCallTimer = 11 + (Math.random()-0.5)*3;
-    worldPulse = 1.0;
-  }
-}
 
-function drawWorldIcon(o, r, t) {
-  const col = WORLD_COLS[o.id];
-  if (o.id==='heart') {
-    const bp = beatPhase();
-    const cs = cardiacScale(bp);
-    const sb = systolicBright(bp);
-    ctx.save(); ctx.scale(cs, cs);
-    const hg = ctx.createRadialGradient(0, r*0.06, 0, 0, 0, r);
-    hg.addColorStop(0, `rgba(220,70,70,${0.72*sb})`);
-    hg.addColorStop(0.42, `rgba(155,20,20,${0.62*sb})`);
-    hg.addColorStop(1, 'rgba(80,5,5,0)');
-    ctx.fillStyle = hg;
-    ctx.beginPath();
-    ctx.moveTo(0, r*0.68);
-    ctx.bezierCurveTo(r*0.52, r*0.36, r*0.76, -r*0.08, r*0.52, -r*0.38);
-    ctx.bezierCurveTo(r*0.30, -r*0.60, 0, -r*0.44, 0, -r*0.26);
-    ctx.bezierCurveTo(0, -r*0.44, -r*0.30, -r*0.60, -r*0.52, -r*0.38);
-    ctx.bezierCurveTo(-r*0.76, -r*0.08, -r*0.52, r*0.36, 0, r*0.68);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(r*0.08, -r*0.44);
-    ctx.bezierCurveTo(r*0.14, -r*0.72, r*0.06, -r*0.80, -r*0.04, -r*0.78);
-    ctx.bezierCurveTo(-r*0.14, -r*0.76, -r*0.14, -r*0.68, -r*0.10, -r*0.60);
-    ctx.strokeStyle=`rgba(180,36,36,${0.42*sb})`; ctx.lineWidth=r*0.09; ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-r*0.16, -r*0.42);
-    ctx.bezierCurveTo(-r*0.22, -r*0.60, -r*0.12, -r*0.70, -r*0.04, -r*0.74);
-    ctx.strokeStyle=`rgba(155,20,20,${0.38*sb})`; ctx.lineWidth=r*0.07; ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(r*0.10, -r*0.18);
-    ctx.bezierCurveTo(r*0.14, r*0.10, r*0.08, r*0.34, 0, r*0.52);
-    ctx.strokeStyle='rgba(70,4,4,0.38)'; ctx.lineWidth=r*0.04; ctx.stroke();
-    if (bp > 0.08 && bp < 0.28) {
-      const ef = Math.sin(Math.PI*(bp-0.08)/0.20);
-      ctx.beginPath(); ctx.arc(0, r*0.08, r*0.26, 0, Math.PI*2);
-      ctx.fillStyle=`rgba(190,215,236,${ef*0.16})`; ctx.fill();
-    }
-    ctx.restore();
-  } else if (o.id==='jelly') {
-    ctx.beginPath();
-    ctx.moveTo(-r*0.46, r*0.12);
-    ctx.bezierCurveTo(-r*0.46, r*0.00, -r*0.44, -r*0.26, -r*0.28, -r*0.42);
-    ctx.bezierCurveTo(-r*0.14, -r*0.52, r*0.14, -r*0.52, r*0.28, -r*0.42);
-    ctx.bezierCurveTo(r*0.44, -r*0.26, r*0.46, r*0.00, r*0.46, r*0.12);
-    ctx.bezierCurveTo(r*0.46, r*0.18, r*0.36, r*0.14, r*0.26, r*0.18);
-    ctx.bezierCurveTo(r*0.14, r*0.22, r*0.00, r*0.14, 0, r*0.14);
-    ctx.bezierCurveTo(0, r*0.14, -r*0.14, r*0.22, -r*0.26, r*0.18);
-    ctx.bezierCurveTo(-r*0.36, r*0.14, -r*0.46, r*0.18, -r*0.46, r*0.12);
-    ctx.closePath();
-    const jg = ctx.createRadialGradient(0, -r*0.10, 0, 0, -r*0.10, r*0.50);
-    jg.addColorStop(0, 'rgba(140,172,210,0.24)');
-    jg.addColorStop(0.65, 'rgba(100,132,180,0.14)');
-    jg.addColorStop(1, 'rgba(80,100,152,0.05)');
-    ctx.fillStyle=jg; ctx.fill();
-    ctx.strokeStyle=`rgba(${col},0.28)`; ctx.lineWidth=0.8; ctx.stroke();
-    for (let i=1;i<=4;i++) {
-      const rx=(i/5-0.5)*r*0.70, topY=-r*0.42+Math.abs(rx)*0.14;
-      ctx.beginPath(); ctx.moveTo(rx,topY); ctx.lineTo(rx,r*0.06);
-      ctx.strokeStyle='rgba(130,160,200,0.14)'; ctx.lineWidth=0.5; ctx.stroke();
-    }
-    [[-r*0.14,-r*0.06],[r*0.14,-r*0.06],[-r*0.14,-r*0.26],[r*0.14,-r*0.26]].forEach(([gx,gy])=>{
-      ctx.beginPath(); ctx.arc(gx,gy,r*0.075,0,Math.PI*2);
-      ctx.fillStyle='rgba(195,140,160,0.20)'; ctx.fill();
-    });
-    for (let i=0;i<4;i++) {
-      const ox=(i/3-0.5)*r*0.52;
-      for (let s=0;s<3;s++) {
-        const jit=Math.sin(t*0.60+i*1.4+s*2.0)*r*0.06;
-        ctx.beginPath(); ctx.moveTo(ox,r*0.14);
-        ctx.bezierCurveTo(ox+jit,r*0.28, ox+jit*1.4,r*0.40, ox+jit*0.8,r*0.52);
-        ctx.strokeStyle=`rgba(${col},${0.22-s*0.05})`; ctx.lineWidth=0.75-s*0.1; ctx.stroke();
-      }
-    }
-    for (let i=0;i<8;i++) {
-      const p=i/7, mx=(p-0.5)*r*0.84, my=r*0.16+Math.sin(p*Math.PI)*r*0.04;
-      const jit=Math.sin(t*0.4+i*0.8)*r*0.04;
-      ctx.beginPath(); ctx.moveTo(mx,my); ctx.lineTo(mx+jit*0.5,my+r*0.26);
-      ctx.strokeStyle=`rgba(${col},0.16)`; ctx.lineWidth=0.5; ctx.stroke();
-    }
-  } else if (o.id==='whale') {
-    const swimA = Math.sin(worldWhaleSw * Math.PI * 2) * 0.10;
-    const wTy = (xf, yf) => (yf + (xf < -0.78 ? Math.min(1, (-xf-0.78)/0.35) * swimA : 0)) * r;
-    ctx.beginPath();
-    ctx.moveTo(r*0.84, 0);
-    ctx.bezierCurveTo(r*0.72,-r*0.11, r*0.26,-r*0.20, -r*0.24,-r*0.19);
-    ctx.bezierCurveTo(-r*0.52,-r*0.17, -r*0.70,-r*0.10, -r*0.76, wTy(-0.76,-0.07));
-    ctx.bezierCurveTo(-r*0.80, wTy(-0.80,-0.04), -r*0.86, wTy(-0.86,-0.01), -r*0.88, wTy(-0.88,0));
-    ctx.bezierCurveTo(-r*0.95, wTy(-0.95,-0.10), -r*1.05, wTy(-1.05,-0.24), -r*1.10, wTy(-1.10,-0.33));
-    ctx.bezierCurveTo(-r*1.14, wTy(-1.14,-0.37), -r*1.12, wTy(-1.12,-0.34), -r*1.08, wTy(-1.08,-0.25));
-    ctx.bezierCurveTo(-r*1.00, wTy(-1.00,-0.12), -r*0.97, wTy(-0.97,-0.01), -r*0.96, wTy(-0.96,0));
-    ctx.bezierCurveTo(-r*0.97, wTy(-0.97,0.01), -r*1.00, wTy(-1.00,0.12), -r*1.08, wTy(-1.08,0.25));
-    ctx.bezierCurveTo(-r*1.12, wTy(-1.12,0.34), -r*1.14, wTy(-1.14,0.37), -r*1.10, wTy(-1.10,0.33));
-    ctx.bezierCurveTo(-r*1.05, wTy(-1.05,0.24), -r*0.95, wTy(-0.95,0.10), -r*0.88, wTy(-0.88,0));
-    ctx.bezierCurveTo(-r*0.70,r*0.10, -r*0.44,r*0.20, r*0.30,r*0.22);
-    ctx.bezierCurveTo(r*0.56,r*0.20, r*0.78,r*0.12, r*0.84,0);
-    ctx.closePath();
-    const wg = ctx.createLinearGradient(0,-r*0.20, 0,r*0.22);
-    wg.addColorStop(0,'rgba(10,22,52,0.80)'); wg.addColorStop(0.5,'rgba(14,28,60,0.70)');
-    wg.addColorStop(1,'rgba(26,44,78,0.55)');
-    ctx.fillStyle=wg; ctx.fill();
-    const vg = ctx.createRadialGradient(0,r*0.14,0, 0,r*0.14,r*0.50);
-    vg.addColorStop(0,'rgba(60,90,130,0.24)'); vg.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle=vg; ctx.beginPath();
-    ctx.ellipse(0,r*0.14,r*0.40,r*0.14,0,0,Math.PI*2); ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-r*0.10,-r*0.19);
-    ctx.bezierCurveTo(-r*0.08,-r*0.33, -r*0.04,-r*0.37, 0,-r*0.34);
-    ctx.bezierCurveTo(r*0.04,-r*0.31, r*0.02,-r*0.22, 0,-r*0.19);
-    ctx.fillStyle='rgba(8,18,46,0.62)'; ctx.fill();
-    ctx.save(); ctx.rotate(0.14);
-    ctx.beginPath();
-    ctx.moveTo(r*0.26,r*0.04);
-    ctx.bezierCurveTo(r*0.18,r*0.14, r*0.10,r*0.30, r*0.04,r*0.38);
-    ctx.bezierCurveTo(-r*0.02,r*0.44, r*0.06,r*0.42, r*0.18,r*0.32);
-    ctx.bezierCurveTo(r*0.28,r*0.22, r*0.32,r*0.14, r*0.26,r*0.04);
-    ctx.fillStyle='rgba(8,18,46,0.58)'; ctx.fill();
-    ctx.restore();
-    ctx.beginPath(); ctx.arc(r*0.56,-r*0.04,r*0.038,0,Math.PI*2);
-    ctx.fillStyle='rgba(80,100,140,0.68)'; ctx.fill();
-    ctx.beginPath(); ctx.arc(r*0.558,-r*0.046,r*0.014,0,Math.PI*2);
-    ctx.fillStyle='rgba(200,220,240,0.52)'; ctx.fill();
-    ctx.beginPath(); ctx.ellipse(r*0.25,-r*0.185,r*0.025,r*0.015,0,0,Math.PI*2);
-    ctx.fillStyle='rgba(6,14,30,0.58)'; ctx.fill();
-  } else if (o.id==='wave') {
-    ctx.beginPath();
-    ctx.moveTo(-r*0.80,0);
-    ctx.bezierCurveTo(-r*0.55,-r*0.46, -r*0.28,r*0.46, 0,0);
-    ctx.bezierCurveTo(r*0.28,-r*0.46, r*0.55,r*0.46, r*0.80,0);
-    ctx.strokeStyle=`rgba(${col},0.55)`; ctx.lineWidth=1.1; ctx.stroke();
-  } else if (o.id==='infinity') {
-    [[-r*0.26,0],[r*0.26,0]].forEach(([cx,cy])=>{
-      ctx.beginPath(); ctx.arc(cx,cy,r*0.26,0,Math.PI*2);
-      ctx.strokeStyle=`rgba(${col},0.42)`; ctx.lineWidth=0.9; ctx.stroke();
-    });
-  } else if (o.id==='euler') {
-    ctx.font=`${r*0.70}px Georgia`; ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.fillStyle=`rgba(${col},0.46)`; ctx.fillText('e',0,0);
-  } else if (o.id==='prime') {
-    [0,1,2,3,4].forEach(i=>{
-      ctx.beginPath(); ctx.arc((i-2)*r*0.36,0,r*0.09,0,Math.PI*2);
-      ctx.fillStyle=`rgba(${col},${0.52-i*0.04})`; ctx.fill();
-    });
-  } else if (o.id==='spiral') {
-    ctx.beginPath();
-    for (let a=0;a<Math.PI*3;a+=0.14) {
-      const sr2=a/(Math.PI*3)*r*0.65, sx=Math.cos(a)*sr2, sy=Math.sin(a)*sr2;
-      if (a===0) ctx.moveTo(sx,sy); else ctx.lineTo(sx,sy);
-    }
-    ctx.strokeStyle=`rgba(${col},0.44)`; ctx.lineWidth=0.8; ctx.stroke();
-  } else if (o.id==='lorenz') {
-    if (lorenzPts && lorenzPts.length) {
-      ctx.beginPath();
-      lorenzPts.forEach(([lx,lz],i)=>{
-        const px=lx*r*0.70, py=lz*r*0.56;
-        if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
-      });
-      ctx.strokeStyle=`rgba(${col},0.26)`; ctx.lineWidth=0.4; ctx.stroke();
-    }
-  } else if (o.type==='word') {
-    [[0.56,0,0.09],[0.78,0.38,0.11],[0.46,-0.38,0.08]].forEach(([wl,dy,h])=>{
-      const hw=wl/2*r, hh=h*r, wy=dy*r;
-      ctx.beginPath();
-      ctx.moveTo(-hw,wy);
-      ctx.bezierCurveTo(-hw*0.5,wy-hh, hw*0.5,wy-hh, hw,wy);
-      ctx.bezierCurveTo(hw*0.5,wy+hh, -hw*0.5,wy+hh, -hw,wy);
-      ctx.fillStyle=`rgba(${col},0.32)`; ctx.fill();
-    });
-  } else if (o.id==='uncertain') {
-    ctx.beginPath(); ctx.arc(0,-r*0.06,r*0.30,Math.PI*1.1,Math.PI*2.1);
-    ctx.strokeStyle=`rgba(${col},0.32)`; ctx.lineWidth=1.0; ctx.stroke();
-    ctx.beginPath(); ctx.arc(0,r*0.26,r*0.07,0,Math.PI*2);
-    ctx.fillStyle=`rgba(${col},0.28)`; ctx.fill();
-  } else if (o.id==='attention') {
-    [0.18,0.34,0.50].forEach(fr=>{
-      ctx.beginPath(); ctx.arc(0,0,r*fr,0,Math.PI*2);
-      ctx.strokeStyle=`rgba(${col},${0.36-fr*0.5})`; ctx.lineWidth=0.7; ctx.stroke();
-    });
-    ctx.beginPath(); ctx.arc(0,0,r*0.09,0,Math.PI*2);
-    ctx.fillStyle=`rgba(${col},0.55)`; ctx.fill();
-  } else if (o.id==='silence') {
-    ctx.beginPath(); ctx.arc(0,0,r*0.32,0,Math.PI*2);
-    ctx.strokeStyle=`rgba(${col},0.22)`; ctx.lineWidth=0.6; ctx.stroke();
-  } else if (o.id==='pattern') {
-    for (let gx=-2;gx<=2;gx++) for (let gy=-1;gy<=1;gy++) {
-      ctx.beginPath(); ctx.arc(gx*r*0.22,gy*r*0.28,r*0.055,0,Math.PI*2);
-      ctx.fillStyle=`rgba(${col},0.28)`; ctx.fill();
-    }
-  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const breathe = 1 + 0.025 * Math.sin(t * 0.55);
+  ctx.fillStyle = `rgba(190,215,236,${alpha * 0.90})`;
+  ctx.font = `${Math.round(21 * breathe)}px Georgia, serif`;
+  ctx.fillText(word, cx, cy);
+
+  neighbors.forEach((nb, i) => {
+    const angle = baseAngle + (i / n) * Math.PI * 2;
+    const drift = 2.8 * Math.sin(t * 0.22 + i * 1.1);
+    const nx = cx + Math.cos(angle) * R + drift;
+    const ny = cy + Math.sin(angle) * R + drift * 0.5;
+    ctx.fillStyle = `rgba(190,215,236,${alpha * 0.42})`;
+    ctx.font = '12px Georgia, serif';
+    ctx.fillText(nb, nx, ny);
+  });
 }
 
 function drawWorld(now, dt) {
-  updateWorld(dt);
-  const t = now / 1000;
-
-  ctx.fillStyle='#040309'; ctx.fillRect(0,0,W,H);
-  const bg=ctx.createRadialGradient(W*0.5,H*0.5,0,W*0.5,H*0.5,Math.min(W,H)*0.65);
-  bg.addColorStop(0,'rgba(10,16,38,0.6)'); bg.addColorStop(1,'rgba(0,0,0,0)');
-  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
-
-  // Wave interference field — 100×67 grid, all 16 objects at their own frequencies
-  if (worldWaveImg) {
-    const mn=Math.min(W,H), GW=100, GH=67;
-    const d=worldWaveImg.data;
-    const oLen=worldObjs.length;
-    const ox=new Float32Array(oLen), oy=new Float32Array(oLen);
-    const lam=new Float32Array(oLen), spd=new Float32Array(oLen), alp=new Float32Array(oLen);
-    const sc2=(mn*0.30)*(mn*0.30);
-    for (let oi=0;oi<oLen;oi++) {
-      const o=worldObjs[oi];
-      ox[oi]=o.x*W; oy[oi]=o.y*H;
-      lam[oi]=o.cr*mn*3.2; spd[oi]=1.0+o.ph*0.055; alp[oi]=WORLD_ALPHA[o.id]*(1+worldPulse*0.55);
+  wTimer += dt;
+  if (wTimer >= W_HOLD && wNextIdx < 0) {
+    let next = Math.floor(Math.random() * (WORLD_KEYS.length - 1));
+    if (next >= wCenterIdx) next++;
+    wNextIdx = next; wNextA = 0;
+  }
+  if (wNextIdx >= 0) {
+    wCenterA = Math.max(0, wCenterA - dt / W_FADE);
+    wNextA   = Math.min(1, wNextA   + dt / W_FADE);
+    if (wCenterA <= 0 && wNextA >= 1) {
+      wCenterIdx = wNextIdx; wCenterA = 1;
+      wNextIdx = -1; wNextA = 0; wTimer = 0;
     }
-    const TAU=Math.PI*2;
-    for (let py=0;py<GH;py++) {
-      const wy=py/GH*H;
-      for (let px=0;px<GW;px++) {
-        const wx=px/GW*W;
-        let v=0;
-        for (let oi=0;oi<oLen;oi++) {
-          const dx=wx-ox[oi], dy=wy-oy[oi], d2=dx*dx+dy*dy;
-          v+=alp[oi]*Math.sin(TAU*Math.sqrt(d2)/lam[oi]-t*spd[oi])/(1+d2/sc2);
-        }
-        const bright=Math.max(0,(v+0.35)*0.30+worldPulse*0.06);
-        const idx=(py*GW+px)*4;
-        d[idx]  =(6+bright*90)|0;
-        d[idx+1]=(6+bright*156)|0;
-        d[idx+2]=(12+bright*212)|0;
-        d[idx+3]=Math.min(255,(bright*255*1.2)|0);
-      }
-    }
-    worldWaveCtx.putImageData(worldWaveImg,0,0);
-    ctx.drawImage(worldWaveCanvas,0,0,W,H);
   }
 
+  ctx.fillStyle = '#040309'; ctx.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2;
+  drawConstellation(WORLD_KEYS[wCenterIdx], cx, cy, wCenterA, now * 0.001);
+  if (wNextIdx >= 0) drawConstellation(WORLD_KEYS[wNextIdx], cx, cy, wNextA, now * 0.001);
 }
 
 // ── Init ──────────────────────────────────────────────────────────
