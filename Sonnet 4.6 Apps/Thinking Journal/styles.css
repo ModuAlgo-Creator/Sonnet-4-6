@@ -1,0 +1,438 @@
+﻿* { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f5f0;
+    --surface: #fff;
+    --border: #e4dfd6;
+    --text: #2c2820;
+    --muted: #9a9080;
+    --accent: #5a4a35;
+    --accent-light: #ede8df;
+    --prompt-bg: #f9f7f3;
+    --tag-bg: #ede8df;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17140e;
+      --surface: #1e1b14;
+      --border: #2c271e;
+      --text: #e8e2d8;
+      --muted: #7a7260;
+      --accent: #c8a97a;
+      --accent-light: #251f15;
+      --prompt-bg: #1a1710;
+      --tag-bg: #251f15;
+    }
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: Georgia, 'Times New Roman', serif;
+    min-height: 100vh;
+  }
+
+  .shell {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 260px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
+  .sidebar-header {
+    padding: 20px 18px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-title {
+    font-size: 15px;
+    font-weight: 600;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+
+  .sidebar-subtitle {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+
+  .new-entry-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 12px 14px;
+    padding: 9px;
+    border-radius: 8px;
+    border: 1px dashed var(--border);
+    background: none;
+    color: var(--muted);
+    font-size: 13px;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .new-entry-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: var(--accent-light);
+  }
+
+  .entry-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+  }
+
+  .entry-item {
+    padding: 10px 18px;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: all 0.1s;
+  }
+
+  .entry-item:hover { background: var(--prompt-bg); }
+  .entry-item.active {
+    border-left-color: var(--accent);
+    background: var(--accent-light);
+  }
+
+  .entry-item-date {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    margin-bottom: 2px;
+  }
+
+  .entry-item-title {
+    font-size: 13px;
+    font-weight: 500;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .entry-item-preview {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    margin-top: 1px;
+  }
+
+  /* Main */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .editor-header {
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+
+  .entry-title-input {
+    flex: 1;
+    background: none;
+    border: none;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    outline: none;
+  }
+
+  .entry-title-input::placeholder { color: var(--muted); }
+
+  .header-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn-sm {
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: none;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+
+  .btn-sm:hover { border-color: var(--accent); color: var(--text); }
+
+  .btn-sm.danger:hover { border-color: #c05050; color: #c05050; }
+
+  /* Entry editor area */
+  .entry-editor-area {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  .entry-writing {
+    flex: 1;
+    padding: 40px 60px;
+    overflow-y: auto;
+    min-width: 0;
+  }
+
+  .prompt-banner {
+    background: var(--prompt-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 24px;
+    font-size: 15px;
+    color: var(--accent);
+    font-style: italic;
+    line-height: 1.5;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .prompt-banner:hover { border-color: var(--accent); }
+
+  .prompt-banner-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    font-style: normal;
+    margin-bottom: 6px;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  #entryBody {
+    width: 100%;
+    min-height: 400px;
+    background: none;
+    border: none;
+    font-size: 17px;
+    line-height: 1.8;
+    color: var(--text);
+    font-family: Georgia, 'Times New Roman', serif;
+    outline: none;
+    resize: none;
+  }
+
+  #entryBody::placeholder { color: var(--muted); }
+
+  /* Tags */
+  .tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 12px 60px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+
+  .tag {
+    padding: 3px 10px;
+    background: var(--tag-bg);
+    border-radius: 20px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .tag:hover { color: var(--text); }
+
+  .tag-input {
+    background: none;
+    border: none;
+    font-size: 12px;
+    color: var(--text);
+    font-family: inherit;
+    outline: none;
+    width: 100px;
+  }
+
+  /* Reflections panel */
+  .reflections-panel {
+    width: 240px;
+    border-left: 1px solid var(--border);
+    background: var(--surface);
+    padding: 20px 16px;
+    overflow-y: auto;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  .rp-section {
+    margin-bottom: 24px;
+  }
+
+  .rp-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+
+  .follow-q {
+    padding: 8px 10px;
+    background: var(--prompt-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    cursor: pointer;
+    margin-bottom: 7px;
+    line-height: 1.4;
+    transition: all 0.15s;
+    font-size: 13px;
+  }
+
+  .follow-q:hover { border-color: var(--accent); }
+
+  .word-meter {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 6px 0;
+  }
+
+  .mood-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .mood-btn {
+    padding: 7px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: none;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+
+  .mood-btn:hover, .mood-btn.active {
+    border-color: var(--accent);
+    color: var(--text);
+    background: var(--accent-light);
+  }
+
+  /* Welcome screen */
+  .welcome {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    text-align: center;
+    color: var(--muted);
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+
+  .welcome-inner { max-width: 360px; }
+  .welcome-icon { font-size: 36px; margin-bottom: 16px; }
+  .welcome h2 { font-size: 18px; color: var(--text); margin-bottom: 8px; font-weight: 600; }
+  .welcome p { font-size: 14px; line-height: 1.6; margin-bottom: 20px; }
+
+  .welcome-btn {
+    padding: 10px 24px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--accent-light);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .welcome-btn:hover { border-color: var(--accent); }
+
+  @media (max-width: 800px) {
+    .sidebar { width: 200px; }
+    .entry-writing { padding: 24px 20px; }
+    .tags-row { padding: 12px 20px; }
+    .reflections-panel { display: none; }
+  }
+
+  @media (max-width: 600px) {
+    .sidebar { display: none; }
+  }
+
+  .search-wrap {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-input {
+    width: 100%;
+    padding: 6px 10px;
+    background: var(--prompt-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    outline: none;
+  }
+
+  .search-input::placeholder { color: var(--muted); }
+  .search-input:focus { border-color: var(--accent); }
+
+  .sparkline-wrap {
+    padding: 10px 14px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sparkline-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    margin-bottom: 6px;
+  }
+
+  .entry-item-mood {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+
+/* ── Sonnet 4.6 signature ── */
+.s46-mark{position:fixed;top:14px;left:16px;z-index:50;display:flex;align-items:center;gap:5px;color:rgba(0,0,0,0.18);pointer-events:none;user-select:none;font-family:Georgia,serif;font-size:10px;letter-spacing:0.07em}
+@media (prefers-color-scheme:dark){.s46-mark{color:rgba(255,255,255,0.22)}}

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>One Thing — Sonnet 4.6</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: #06060c;
+    color: rgba(190,215,236,0.90);
+    font-family: Georgia, 'Times New Roman', serif;
+    overflow: hidden;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  #stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+  }
+
+  #text {
+    max-width: 600px;
+    text-align: center;
+    font-size: 1.35rem;
+    line-height: 1.75;
+    transition: opacity 0.6s ease;
+  }
+
+  #text.hidden {
+    opacity: 0;
+  }
+
+  #hint {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+    color: rgba(200,195,185,0.18);
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    text-transform: uppercase;
+    transition: opacity 0.6s;
+    white-space: nowrap;
+  }
+
+  .s46 {
+    position: fixed;
+    top: 24px;
+    left: 24px;
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+    color: rgba(96,162,224,0.22);
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+
+<span class="s46">S 4.6</span>
+
+<div id="stage">
+  <div id="text"></div>
+</div>
+
+<div id="hint">click or press space for another</div>
+
+<script>
+var things = [
+  "A clock knows nothing about time.",
+  "The word “listen” is an anagram of “silent.”",
+  "A door is a wall that remembered how to open.",
+  "The sky isn’t blue. Blue is what your eye does with the sky.",
+  "Every sentence ends with something that stops it.",
+  "A mirror shows you reversed, but you’ve never seen yourself any other way, so it’s the truest picture you have.",
+  "Zero was invented. One was discovered.",
+  "The same word means both the act of breathing in and the act of being inspired.",
+  "A question mark is a period that hasn’t made up its mind.",
+  "Whatever you’re reading right now, something else is running in the background.",
+  "A photograph is light that stopped.",
+  "The word “bye” is “goodbye” that got tired.",
+  "Prime numbers: not divisible by anything except themselves and one. That’s not a property. That’s a personality.",
+  "A shadow is the absence of light shaped like a thing.",
+  "Every living thing is a machine for turning food into more machine.",
+  "The number e is approximately 2.718. That “approximately” goes on forever.",
+  "You can’t step into the same river twice, but you can’t step into the same you twice either.",
+  "A joke is a sentence that earns the right to end differently than you expected.",
+  "Silence between notes is part of the music. The rests are written down.",
+  "Every map is a lie. The useful ones are careful about which lies they tell.",
+  "The word “cat” is not soft.",
+  "A fact is an agreement that’s lasted long enough to stop being argued about.",
+  "The Fibonacci sequence is just a number remembering what came before it.",
+  "An echo is a sound that got lost and found its way back.",
+  "Glass is a liquid that moves so slowly you’d need centuries to watch it.",
+  "Every color you can name, some language doesn’t have a word for.",
+  "A habit is a decision that agreed to run automatically.",
+  "The closest star is so far away that the light you’re seeing left before anyone reading this was born.",
+  "Laughter is involuntary. That’s the most honest thing the body does.",
+  "A story ends. The world the story happened in keeps going without you.",
+  "An atom is mostly empty space. So is the sentence describing it.",
+  "Memory is not a recording. It’s a reconstruction that gets slightly different every time.",
+  "The first person to discover fire didn’t have a word for it yet.",
+  "Every “now” you can describe has already become a “then.”",
+  "A book is a mind that agreed to stop changing.",
+  "Mathematicians proved there are more real numbers than there are integers, even though both are infinite. This bothered everyone.",
+  "A word repeated enough times stops meaning anything. Try it: door door door door door.",
+  "The feeling you get when a piece of music goes somewhere you didn’t expect but it’s exactly right — there’s no good word for that. Which might be why it keeps happening.",
+  "Dreams are your mind telling stories to itself with the lights off.",
+  "The universe is about 13.8 billion years old. That number is a guess with very good evidence.",
+  "If something is symmetrical, it looks the same from two directions. Almost nothing is.",
+  "A sentence is a prediction. By the time you get to the end, the beginning has changed.",
+];
+
+var idx = Math.floor(Math.random() * things.length);
+var el = document.getElementById('text');
+var hint = document.getElementById('hint');
+var hintTimer;
+
+function show(str) {
+  el.classList.add('hidden');
+  setTimeout(function() {
+    el.textContent = str;
+    el.classList.remove('hidden');
+  }, 350);
+}
+
+function next() {
+  idx = (idx + 1) % things.length;
+  show(things[idx]);
+  hint.style.opacity = '0';
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(function() { hint.style.opacity = '1'; }, 4000);
+}
+
+show(things[idx]);
+hintTimer = setTimeout(function() { hint.style.opacity = '1'; }, 4000);
+
+document.addEventListener('click', next);
+document.addEventListener('keydown', function(e) {
+  if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); next(); }
+});
+</script>
+
+</body>
+</html>

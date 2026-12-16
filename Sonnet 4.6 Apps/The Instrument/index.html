@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Instrument — Sonnet 4.6</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #060610;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+    }
+    .back {
+      position: fixed;
+      top: 14px; left: 16px;
+      font: 11px Georgia, serif;
+      color: rgba(220, 215, 248, 0.22);
+      text-decoration: none;
+      letter-spacing: .05em;
+      z-index: 10;
+      transition: color .2s;
+    }
+    .back:hover { color: rgba(220, 215, 248, 0.5); }
+    .title {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      font: 11px Georgia, serif;
+      color: rgba(160, 140, 235, 0.3);
+      letter-spacing: .1em;
+      z-index: 10;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .hint {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      font: italic 13px Georgia, serif;
+      color: rgba(220, 215, 248, 0.22);
+      letter-spacing: .06em;
+      text-align: center;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 1.5s;
+      white-space: normal;
+      width: 90vw;
+      max-width: 90vw;
+    }
+    .hint.gone { opacity: 0; }
+    .note-label {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      font: italic 15px Georgia, serif;
+      color: rgba(220, 215, 248, 0.0);
+      letter-spacing: .08em;
+      pointer-events: none;
+      z-index: 10;
+      transition: none;
+    }
+    .sig {
+      position: fixed;
+      bottom: 14px; right: 16px;
+      font: 10px Georgia, serif;
+      color: rgba(220, 215, 248, 0.1);
+      pointer-events: none;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+
+<a class="back" href="../index.html">← collection</a>
+<div class="title">The Instrument</div>
+<canvas id="cv"></canvas>
+<div class="hint" id="hint">move to play &nbsp;·&nbsp; click and hold to sustain &nbsp;·&nbsp; height is pitch &nbsp;·&nbsp; left is still, right is warm</div>
+<div class="note-label" id="noteLabel"></div>
+<div class="sig">Sonnet 4.6</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   Pentatonic scale — C major pentatonic, octaves 2–5
+   MIDI: C=0, D=2, E=4, G=7, A=9 within each octave
+   MIDI note number = 12*(octave+1) + semitone
+═══════════════════════════════════════════════════════════════ */
+const PENTA_STEPS = [0, 2, 4, 7, 9];
+const NOTE_NAMES  = ['C', 'D', 'E', 'G', 'A'];
+const SCALE = [];
+const NAMES = [];
+
+for (let oct = 2; oct <= 5; oct++) {
+  PENTA_STEPS.forEach((semi, i) => {
+    SCALE.push(12 * (oct + 1) + semi);
+    NAMES.push(NOTE_NAMES[i] + oct);
+  });
+}
+
+function midiToHz(n) {
+  return 440 * Math.pow(2, (n - 69) / 12);
+}
+
+function yToNoteIdx(y, H) {
+  const t = 1 - y / H;
+  return Math.max(0, Math.min(SCALE.length - 1, Math.round(t * (SCALE.length - 1))));
+}
+
+function noteHue(idx) {
+  return 270 - (idx / (SCALE.length - 1)) * 225;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Web Audio
+═══════════════════════════════════════════════════════════════ */
+let actx = null, mainOsc = null, mainGain = null, lfoGain = null, lfo = null, reverb = null;
+let playing = false;
+let currentNoteIdx = -1;
+
+function ensureAudio() {
+  if (actx && actx.state === 'running') return;
+  if (actx) { actx.resume(); return; }
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+
+  // Simple reverb via convolver (synthetic)
+  reverb = actx.createConvolver();
+  const rLen = actx.sampleRate * 1.8;
+  const rBuf = actx.createBuffer(2, rLen, actx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = rBuf.getChannelData(ch);
+    for (let i = 0; i < rLen; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rLen, 2.2);
+    }
+  }
+  reverb.buffer = rBuf;
+
+  mainGain = actx.createGain();
+  mainGain.gain.value = 0;
+
+  const dryGain = actx.createGain();
+  dryGain.gain.value = 0.72;
+  const wetGain = actx.createGain();
+  wetGain.gain.value = 0.28;
+
+  mainOsc = actx.createOscillator();
+  mainOsc.type = 'sine';
+  mainOsc.frequency.value = midiToHz(SCALE[10]);
+
+  // LFO for subtle vibrato
+  lfo = actx.createOscillator();
+  lfo.frequency.value = 4.5;
+  lfoGain = actx.createGain();
+  lfoGain.gain.value = 0;
+  lfo.connect(lfoGain);
+  lfoGain.connect(mainOsc.frequency);
+
+  mainOsc.connect(mainGain);
+  mainGain.connect(dryGain);
+  dryGain.connect(actx.destination);
+  mainGain.connect(reverb);
+  reverb.connect(wetGain);
+  wetGain.connect(actx.destination);
+
+  mainOsc.start();
+  lfo.start();
+}
+
+function resumeAudio() {
+  if (actx && actx.state !== 'running') actx.resume();
+}
+
+function setNote(idx, x01) {
+  if (!actx) return;
+  const hz = midiToHz(SCALE[idx]);
+  const now = actx.currentTime;
+  mainOsc.frequency.cancelScheduledValues(now);
+  mainOsc.frequency.setValueAtTime(mainOsc.frequency.value, now);
+  mainOsc.frequency.exponentialRampToValueAtTime(hz, now + 0.055);
+
+  // Timbre via vibrato depth: left = minimal, right = warm
+  const vibratoDepth = x01 * 4;
+  lfoGain.gain.setTargetAtTime(vibratoDepth, now, 0.1);
+}
+
+function startPlay(idx, x01) {
+  if (!actx) return;
+  if (!playing) {
+    const now = actx.currentTime;
+    mainGain.gain.cancelScheduledValues(now);
+    mainGain.gain.setValueAtTime(mainGain.gain.value, now);
+    mainGain.gain.linearRampToValueAtTime(0.2, now + 0.09);
+    playing = true;
+  }
+  setNote(idx, x01);
+}
+
+function stopPlay() {
+  if (!actx || !playing) return;
+  playing = false;
+  const now = actx.currentTime;
+  mainGain.gain.cancelScheduledValues(now);
+  mainGain.gain.setValueAtTime(mainGain.gain.value, now);
+  mainGain.gain.linearRampToValueAtTime(0, now + 0.35);
+  lfoGain.gain.setTargetAtTime(0, now, 0.1);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Canvas
+═══════════════════════════════════════════════════════════════ */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W, H;
+
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Ripples
+const ripples = [];
+function addRipple(x, y, idx) {
+  const hue = noteHue(idx);
+  ripples.push({
+    x, y,
+    r: 2,
+    maxR: 55 + (idx / SCALE.length) * 55,
+    hue,
+    born: performance.now()
+  });
+}
+
+// Trails
+const trail = [];
+
+// Pitch guide lines (faint horizontal lines per note)
+// drawn once per frame behind everything
+
+let prevNoteIdx = -1;
+let hintGone = false;
+let moveTimeout = null;
+
+/* ═══════════════════════════════════════════════════════════════
+   Note label
+═══════════════════════════════════════════════════════════════ */
+const noteLabel = document.getElementById('noteLabel');
+let labelTimeout = null;
+
+function showLabel(name, y, idx) {
+  const hue = noteHue(idx);
+  noteLabel.textContent = name;
+  noteLabel.style.top = Math.max(28, y - 28) + 'px';
+  noteLabel.style.color = `hsla(${hue}, 70%, 72%, 0.55)`;
+  clearTimeout(labelTimeout);
+  labelTimeout = setTimeout(() => {
+    noteLabel.style.color = `hsla(${hue}, 70%, 72%, 0)`;
+  }, 420);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Render loop
+═══════════════════════════════════════════════════════════════ */
+let lastTime = 0;
+
+function loop(now) {
+  const ft = Math.min((now - lastTime) / 16.667, 4);
+  lastTime = now;
+
+  // Fade background — longer tail for atmosphere
+  ctx.fillStyle = 'rgba(6,6,16,0.14)';
+  ctx.fillRect(0, 0, W, H);
+
+  // Faint pitch guide lines
+  for (let i = 0; i < SCALE.length; i++) {
+    const y = H * (1 - i / (SCALE.length - 1));
+    const isActive = (i === currentNoteIdx && playing);
+    ctx.strokeStyle = isActive
+      ? `hsla(${noteHue(i)},60%,65%,0.12)`
+      : `rgba(220,215,248,0.025)`;
+    ctx.lineWidth = isActive ? 1.5 : 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  // Ripples
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const rp = ripples[i];
+    rp.r += ft * 1.3;
+    if (rp.r >= rp.maxR) { ripples.splice(i, 1); continue; }
+    const prog = rp.r / rp.maxR;
+    const alpha = (1 - prog) * (1 - prog) * 0.45;
+    ctx.beginPath();
+    ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+    ctx.strokeStyle = `hsla(${rp.hue},70%,68%,${alpha})`;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  // Trail
+  for (let i = trail.length - 1; i >= 0; i--) {
+    const pt = trail[i];
+    pt.life -= ft;
+    if (pt.life <= 0) { trail.splice(i, 1); continue; }
+    const a = (pt.life / pt.maxLife) * 0.55;
+    const r = (pt.life / pt.maxLife) * pt.r;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${pt.hue},65%,70%,${a})`;
+    ctx.fill();
+  }
+
+  // Cursor glow when playing
+  if (playing && curX >= 0) {
+    const hue = noteHue(currentNoteIdx);
+    const g = ctx.createRadialGradient(curX, curY, 0, curX, curY, 38);
+    g.addColorStop(0, `hsla(${hue},70%,75%,0.22)`);
+    g.addColorStop(1, `hsla(${hue},70%,75%,0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(curX, curY, 38, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(curX, curY, 4, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${hue},80%,80%,0.8)`;
+    ctx.fill();
+  }
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ═══════════════════════════════════════════════════════════════
+   Input
+═══════════════════════════════════════════════════════════════ */
+let curX = -1, curY = -1;
+const hint = document.getElementById('hint');
+
+function onMove(x, y) {
+  if (!hintGone) {
+    hintGone = true;
+    hint.classList.add('gone');
+  }
+
+  ensureAudio();
+  resumeAudio();
+
+  const idx = yToNoteIdx(y, H);
+  const x01 = x / W;
+
+  if (idx !== currentNoteIdx) {
+    addRipple(x, y, idx);
+    if (currentNoteIdx >= 0) showLabel(NAMES[idx], y, idx);
+    currentNoteIdx = idx;
+  }
+
+  startPlay(idx, x01);
+
+  const hue = noteHue(idx);
+  trail.push({ x, y, r: 5, hue, life: 50, maxLife: 50 });
+  curX = x; curY = y;
+
+  clearTimeout(moveTimeout);
+  if (!mouseHeld) moveTimeout = setTimeout(stopPlay, 220);
+}
+
+function onEnd() {
+  mouseHeld = false;
+  stopPlay();
+  curX = -1; curY = -1;
+}
+
+let mouseHeld = false;
+cv.addEventListener('mousedown', e => {
+  mouseHeld = true;
+  clearTimeout(moveTimeout);
+  onMove(e.clientX, e.clientY);
+});
+cv.addEventListener('mouseup', onEnd);
+cv.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+cv.addEventListener('mouseleave', onEnd);
+
+cv.addEventListener('touchstart', e => {
+  e.preventDefault();
+  mouseHeld = true; clearTimeout(moveTimeout);
+  const t = e.touches[0];
+  onMove(t.clientX, t.clientY);
+}, { passive: false });
+
+cv.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  onMove(t.clientX, t.clientY);
+}, { passive: false });
+
+cv.addEventListener('touchend', e => {
+  e.preventDefault();
+  ensureAudio();
+  resumeAudio();
+  onEnd();
+}, { passive: false });
+
+// Click/tap to unlock audio on iOS
+cv.addEventListener('click', () => {
+  ensureAudio();
+  resumeAudio();
+});
+</script>
+</body>
+</html>

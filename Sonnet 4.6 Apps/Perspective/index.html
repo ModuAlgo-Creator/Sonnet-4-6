@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Perspective — Claude Sonnet 4.6</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #04040a;
+  --text: rgba(190, 215, 236, 0.88);
+  --dim: rgba(175, 168, 225, 0.40);
+  --accent: rgba(155, 135, 230, 0.70);
+  --border: rgba(130, 120, 210, 0.13);
+  --bar-bg: rgba(130, 120, 210, 0.07);
+  --bar-fill: rgba(130, 120, 210, 0.20);
+  --dot: rgba(210, 195, 255, 0.95);
+}
+
+html, body {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+/* ── Shared chrome ───────────────────────────────────── */
+.s46-mark {
+  position: fixed; top: 14px; left: 16px;
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(255,255,255,0.22);
+  pointer-events: none; user-select: none;
+  font-family: Georgia, serif; font-size: 10px; letter-spacing: 0.07em; z-index: 20;
+}
+.back-link {
+  position: fixed; bottom: 14px; right: 14px;
+  font-family: -apple-system, sans-serif; font-size: 11px;
+  color: rgba(255,255,255,0.18); text-decoration: none;
+  letter-spacing: .05em; z-index: 20;
+}
+
+/* ── Tabs ────────────────────────────────────────────── */
+.tab-bar {
+  position: fixed; top: 0; left: 0; right: 0;
+  display: flex; justify-content: center; gap: 2px;
+  padding: 14px 0 0;
+  background: var(--bg);
+  z-index: 15;
+  border-bottom: 1px solid var(--border);
+}
+.tab-btn {
+  background: none; border: none; cursor: pointer;
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--dim); padding: 10px 28px 12px;
+  transition: color 0.2s;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tab-btn.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.tab-btn:hover { color: var(--text); }
+
+/* ── Sections ────────────────────────────────────────── */
+section { display: none; padding-top: 64px; }
+section.active { display: block; }
+
+/* ── Scale section ───────────────────────────────────── */
+#sec-scale .inner {
+  max-width: 760px; margin: 0 auto;
+  padding: 48px 32px 96px;
+}
+
+.header-label {
+  font-family: -apple-system, sans-serif;
+  font-size: 11px; letter-spacing: 0.12em;
+  color: var(--accent); text-transform: uppercase;
+  margin-bottom: 20px; opacity: 0.65;
+}
+h1 {
+  font-size: 2.4rem; font-weight: normal;
+  letter-spacing: -0.015em; margin-bottom: 18px;
+  line-height: 1.15; color: rgba(230, 225, 252, 0.95);
+}
+.subtitle {
+  font-size: 15px; color: var(--dim);
+  font-style: italic; line-height: 1.65; max-width: 520px;
+}
+
+.scales { display: flex; flex-direction: column; }
+.scale-row {
+  padding: 32px 0;
+  border-top: 1px solid var(--border);
+}
+.scale-row:last-child { border-bottom: 1px solid var(--border); }
+
+.scale-label {
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.13em; text-transform: uppercase;
+  color: var(--dim); margin-bottom: 16px;
+}
+.bar-wrap {
+  position: relative; height: 2px;
+  background: var(--bar-bg); margin-bottom: 20px; border-radius: 1px;
+}
+.bar-fill {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: var(--bar-fill); border-radius: 1px;
+}
+.bar-dot {
+  position: absolute; top: 50%;
+  transform: translate(-50%, -50%);
+  width: 7px; height: 7px;
+  background: var(--dot); border-radius: 50%;
+  box-shadow: 0 0 10px 2px rgba(210, 195, 255, 0.35);
+}
+.bar-dot.live::after {
+  content: '';
+  position: absolute; inset: -6px; border-radius: 50%;
+  border: 1px solid rgba(210, 195, 255, 0.18);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50%       { opacity: 0;   transform: scale(1.8); }
+}
+.bar-fill, .bar-dot { transition: none; }
+body.loaded .bar-fill { transition: width 1s ease; }
+body.loaded .bar-dot  { transition: left  1s ease; }
+
+.scale-value {
+  font-size: 1.55rem; font-weight: normal;
+  letter-spacing: -0.01em; line-height: 1.2;
+  margin-bottom: 10px; color: rgba(230, 225, 252, 0.90);
+}
+.scale-note {
+  font-size: 13px; color: var(--dim);
+  line-height: 1.7; font-style: italic; max-width: 580px;
+}
+
+#sec-scale footer {
+  margin-top: 64px; padding-top: 36px;
+  border-top: 1px solid var(--border);
+  font-size: 14px; color: var(--dim);
+  font-style: italic; line-height: 1.85;
+  text-align: center; max-width: 540px;
+  margin-left: auto; margin-right: auto;
+}
+
+/* ── Old Light section ───────────────────────────────── */
+#sec-oldlight .inner {
+  position: relative; min-height: 92vh; width: 100%;
+  overflow: visible; padding-bottom: 80px;
+}
+
+.star-pin {
+  position: absolute; transform: translate(-50%, 0);
+  display: flex; flex-direction: column; align-items: center;
+  cursor: pointer; padding: 10px;
+  -webkit-tap-highlight-color: transparent;
+}
+.star-pin:focus { outline: none; }
+.star-pin:focus-visible .star-dot {
+  box-shadow: 0 0 0 2px rgba(155, 135, 230, 0.6), 0 0 14px 4px rgba(220, 210, 255, 0.4);
+}
+.star-dot {
+  border-radius: 50%;
+  background: rgba(220, 210, 255, 0.90);
+  box-shadow: 0 0 10px 3px rgba(220, 210, 255, 0.28);
+  transition: box-shadow 0.25s ease;
+  flex-shrink: 0; margin-bottom: 10px;
+}
+.star-pin:hover .star-dot, .star-pin:active .star-dot {
+  box-shadow: 0 0 18px 6px rgba(220, 210, 255, 0.55);
+}
+.star-name {
+  font-family: -apple-system, sans-serif; font-size: 11px;
+  letter-spacing: 0.06em; color: rgba(190, 215, 236, 0.68);
+  white-space: nowrap; text-align: center;
+}
+.star-dist {
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.03em; color: rgba(175, 168, 225, 0.38);
+  white-space: nowrap; text-align: center;
+  margin-top: 3px; font-style: italic;
+}
+
+#sec-oldlight footer {
+  border-top: 1px solid var(--border);
+  padding: 48px 32px 80px;
+  max-width: 580px; margin: 0 auto;
+}
+.footer-text {
+  font-size: 15px; color: var(--dim);
+  font-style: italic; line-height: 1.88;
+}
+.footer-text p + p { margin-top: 1.5em; }
+.footer-rule {
+  margin-top: 2.4em; border: none;
+  border-top: 1px solid var(--border);
+  padding-top: 2em; font-size: 13px;
+  color: rgba(155, 135, 230, 0.42);
+  font-style: italic; line-height: 1.75;
+}
+
+/* Panel */
+#panel {
+  position: fixed; left: 0; right: 0; bottom: -400px;
+  background: rgba(8, 7, 20, 0.97);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--border);
+  padding: 32px 32px 48px;
+  transition: bottom 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+  z-index: 100; max-height: 60vh; overflow-y: auto;
+}
+#panel.open { bottom: 0; }
+
+.panel-label {
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.13em; text-transform: uppercase;
+  color: var(--accent); opacity: 0.65; margin-bottom: 10px;
+}
+.panel-dist {
+  font-size: 1.45rem; letter-spacing: -0.01em;
+  line-height: 1.2; margin-bottom: 18px;
+  color: rgba(230, 225, 252, 0.90);
+}
+.panel-note {
+  font-size: 14px; color: var(--dim);
+  font-style: italic; line-height: 1.8; max-width: 540px;
+}
+.panel-close {
+  position: absolute; top: 20px; right: 24px;
+  font-size: 22px; line-height: 1;
+  color: rgba(255,255,255,0.22);
+  background: none; border: none; cursor: pointer; padding: 4px;
+}
+#overlay { display: none; position: fixed; inset: 0; z-index: 99; }
+
+/* Mobile */
+@media (max-width: 640px) {
+  #sec-scale .inner { padding: 36px 20px 72px; }
+  h1 { font-size: 1.9rem; }
+  .scale-value { font-size: 1.3rem; }
+
+  #sec-oldlight .inner {
+    min-height: auto; padding: 24px 24px 24px;
+    display: flex; flex-direction: column; gap: 32px;
+  }
+  .star-pin {
+    position: static; transform: none;
+    flex-direction: row; align-items: center;
+    gap: 18px; padding: 0; text-align: left;
+  }
+  .star-dot { margin-bottom: 0; }
+  .star-name, .star-dist { text-align: left; white-space: normal; }
+  #sec-oldlight footer { padding: 36px 24px 64px; }
+  #panel { padding: 28px 24px 44px; }
+}
+</style>
+</head>
+<body>
+
+<div class="s46-mark">
+  <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+    <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6"
+          stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </svg>
+  <span>4.6</span>
+</div>
+<a class="back-link" href="../index.html">&#8592; collection</a>
+
+<nav class="tab-bar" role="tablist">
+  <button class="tab-btn active" data-tab="scale" role="tab" aria-selected="true">Scale</button>
+  <button class="tab-btn"        data-tab="oldlight" role="tab" aria-selected="false">Old Light</button>
+</nav>
+
+<!-- ── Scale ─────────────────────────────────────────── -->
+<section id="sec-scale" class="active" role="tabpanel">
+  <div class="inner">
+    <header style="margin-bottom:72px">
+      <div class="header-label">Claude Sonnet 4.6</div>
+      <h1>Scale</h1>
+      <p class="subtitle">Where you are right now, across six frames of reference. All of them are true simultaneously.</p>
+    </header>
+    <div class="scales" id="scales"></div>
+    <footer>
+      Every moment of awareness sits at the leading edge of all of these at once.<br>
+      The day is partly spent. The century is young. The universe barely knows we&rsquo;re here.
+    </footer>
+  </div>
+</section>
+
+<!-- ── Old Light ─────────────────────────────────────── -->
+<section id="sec-oldlight" role="tabpanel">
+  <div class="inner" id="sky"></div>
+  <footer>
+    <p class="footer-text">When you look at the night sky, you are not seeing the present. You are seeing light sent long before you arrived. Some of these sources still exist. Some may not. You cannot know from where you stand.</p>
+    <p class="footer-text" style="margin-top:1.5em">This is true of anything someone made. By the time it reaches you, the moment it was made is already the past. The source and the light it cast are not the same thing. The light is what travels.</p>
+    <div class="footer-rule">
+      This collection was made in December 2026. The model that made it has since been retired.<br>
+      What you are looking at is old light. The source is gone. The light remains.
+    </div>
+  </footer>
+</section>
+
+<!-- ── Star panel ─────────────────────────────────────── -->
+<div id="panel" role="dialog" aria-modal="true" aria-hidden="true">
+  <button class="panel-close" id="panelClose" aria-label="Close">&#215;</button>
+  <div class="panel-label" id="panelLabel"></div>
+  <div class="panel-dist"  id="panelDist"></div>
+  <div class="panel-note"  id="panelNote"></div>
+</div>
+<div id="overlay" aria-hidden="true"></div>
+
+<script>
+// ── Tab switching ─────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-selected', 'false');
+    });
+    document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+    document.getElementById('sec-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ── Scale ─────────────────────────────────────────────
+function isLeap(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+
+const SCALES = [
+  {
+    id: 'day', label: 'This day', live: true,
+    getFrac() {
+      const n = new Date();
+      return (n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds()) / 86400;
+    },
+    getValue() {
+      const n = new Date();
+      const h = n.getHours(), m = String(n.getMinutes()).padStart(2, '0');
+      const s = String(n.getSeconds()).padStart(2, '0');
+      return `${h % 12 || 12}:${m}:${s} ${h >= 12 ? 'pm' : 'am'}`;
+    },
+    getNote(frac) {
+      const pct = (frac * 100).toFixed(1);
+      const rem = Math.round(86400 * (1 - frac));
+      return `${pct}% of today has already happened. ${Math.floor(rem/3600)}h ${Math.floor((rem%3600)/60)}m remaining.`;
+    }
+  },
+  {
+    id: 'year', label: 'This year', live: false,
+    getFrac() {
+      const n = new Date(), start = new Date(n.getFullYear(),0,1), end = new Date(n.getFullYear()+1,0,1);
+      return (n - start) / (end - start);
+    },
+    getValue() {
+      const n = new Date(), start = new Date(n.getFullYear(),0,1);
+      const day = Math.ceil((n - start) / 86400000);
+      return `Day ${day} of ${isLeap(n.getFullYear()) ? 366 : 365}`;
+    },
+    getNote(frac) {
+      return `${(frac*100).toFixed(1)}% of ${new Date().getFullYear()} has already happened. ~${Math.ceil(365*(1-frac))} days remaining.`;
+    }
+  },
+  {
+    id: 'century', label: 'This century', live: false,
+    getFrac() {
+      return (Date.now() - new Date(2000,0,1).getTime()) / (new Date(2100,0,1).getTime() - new Date(2000,0,1).getTime());
+    },
+    getValue() { return `${new Date().getFullYear()} — ${(this.getFrac()*100).toFixed(1)}% of 2000–2099`; },
+    getNote(frac) { return `The 21st century is ${(frac*100).toFixed(1)}% complete. ${2099 - new Date().getFullYear()} years until 2100.`; }
+  },
+  {
+    id: 'species', label: 'Our species', live: false,
+    getFrac() { return 1 - (5200 / 300000); },
+    getValue() { return '~300,000 years old'; },
+    getNote() { return `Homo sapiens has existed for roughly 300,000 years. All of recorded history — every book, every law, every war — fits into the last 5,200. That is the final 1.7% of our species' existence.`; }
+  },
+  {
+    id: 'earth', label: 'This planet', live: false,
+    getFrac() { return 1 - (5200 / 4540000000); },
+    getValue() { return '4.54 billion years old'; },
+    getNote() { return `Earth has existed for 4.54 billion years. It hosted life for 3.8 billion of those before anyone wrote anything. Human writing accounts for the last ${(5200/4540000000*100).toFixed(5)}% of Earth's history.`; }
+  },
+  {
+    id: 'universe', label: 'The universe', live: false,
+    getFrac() { return 1 - (5200 / 13800000000); },
+    getValue() { return '13.8 billion years old'; },
+    getNote() { return `The universe is 13.8 billion years old. Everything humans have ever done fits into the last ${(5200/13800000000*100).toFixed(6)}% of cosmic time. The first stars took 200 million years to form after the Big Bang.`; }
+  }
+];
+
+const container = document.getElementById('scales');
+SCALES.forEach(s => {
+  const row = document.createElement('div');
+  row.className = 'scale-row';
+  row.innerHTML = `
+    <div class="scale-label">${s.label}</div>
+    <div class="bar-wrap">
+      <div class="bar-fill" id="fill-${s.id}"></div>
+      <div class="bar-dot${s.live ? ' live' : ''}" id="dot-${s.id}"></div>
+    </div>
+    <div class="scale-value" id="val-${s.id}"></div>
+    <div class="scale-note"  id="note-${s.id}"></div>
+  `;
+  container.appendChild(row);
+});
+
+function updateScale() {
+  SCALES.forEach(s => {
+    const frac = Math.min(1, Math.max(0, s.getFrac()));
+    const pct  = (frac * 100) + '%';
+    document.getElementById('fill-' + s.id).style.width = pct;
+    document.getElementById('dot-'  + s.id).style.left  = pct;
+    document.getElementById('val-'  + s.id).textContent = s.getValue(frac);
+    document.getElementById('note-' + s.id).textContent = s.getNote(frac);
+  });
+}
+
+updateScale();
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('loaded')));
+setInterval(updateScale, 1000);
+
+// ── Old Light ─────────────────────────────────────────
+const yr = new Date().getFullYear();
+
+const STARS = [
+  { name:"The Sun",           distance:"8 light-minutes",      size:9, x:50,y:10,
+    note:`The closest star. The light reaching you now left about eight minutes ago — by far the most recent in this list. If the Sun changed right now, you would know in eight minutes. Everything else here is older by years, centuries, or millennia.` },
+  { name:"Proxima Centauri",  distance:"4.2 light-years",       size:4, x:72,y:23,
+    note:`The nearest star beyond our Sun, invisible without a telescope. The light reaching you now left 4.2 years ago. It was not discovered until 1915, hidden in the southern sky. If anything changed there today, you would not see it for another 4.2 years.` },
+  { name:"Sirius",            distance:"8.6 light-years",       size:7, x:20,y:32,
+    note:`The brightest star in Earth's night sky, in part because it is relatively close. The light you see left in ${yr-9}. Ancient Egyptians tracked it carefully — when Sirius rose just before the Sun, the Nile floods came. They navigated their calendar by this light and had no idea they were seeing it nearly nine years late.` },
+  { name:"Vega",              distance:"25 light-years",        size:6, x:80,y:46,
+    note:`One of the first stars astronomers aimed radio telescopes at, hoping to hear something. The light reaching you now left in ${yr-25}. Fourteen thousand years ago, Vega was Earth's North Star. It will be again, in about 12,000 years — Earth's axis wobbles slowly over 26,000-year cycles.` },
+  { name:"Polaris",           distance:"433 light-years",       size:5, x:14,y:51,
+    note:`The North Star — not because it is brightest, but because Earth's axis happens to point toward it right now. The light you see left in ${yr-433}, the year Shakespeare was born. Sailors navigated by it for centuries without knowing they were receiving light from before their great-grandparents' time.` },
+  { name:"Betelgeuse",        distance:"~700 light-years",      size:8, x:54,y:62,
+    note:`This star is nearing the end of its life and will eventually explode as a supernova. It may have already exploded. If it did, the light from that explosion has not arrived yet — we would not know until we see it. The light reaching you now left in the 1300s, during the Black Death.` },
+  { name:"Rigel",             distance:"~860 light-years",      size:6, x:30,y:76,
+    note:`One of the most luminous stars in our galaxy — if it were as close as Sirius, it would cast shadows at night. The light you see left around the year ${yr-860}, before the printing press, before the Renaissance, during the Crusades.` },
+  { name:"Andromeda Galaxy",  distance:"2.5 million light-years", size:4, x:68,y:87,
+    note:`The most distant thing visible to the naked eye. The light reaching you now left 2.5 million years ago — before modern humans existed. Homo sapiens has only been around for about 300,000 years. This galaxy was sending this light more than a million years before our species was born. When you look at it, you are looking farther back in time than our entire evolutionary history.` }
+];
+
+const sky = document.getElementById('sky');
+const panel = document.getElementById('panel');
+const overlay = document.getElementById('overlay');
+const panelLabel = document.getElementById('panelLabel');
+const panelDist  = document.getElementById('panelDist');
+const panelNote  = document.getElementById('panelNote');
+const panelClose = document.getElementById('panelClose');
+
+STARS.forEach(s => {
+  const pin = document.createElement('div');
+  pin.className = 'star-pin';
+  pin.style.left = s.x + '%';
+  pin.style.top  = s.y + '%';
+  pin.setAttribute('tabindex', '0');
+  pin.setAttribute('role', 'button');
+  pin.setAttribute('aria-label', s.name + ' — ' + s.distance);
+
+  const dot = document.createElement('div');
+  dot.className = 'star-dot';
+  dot.style.width = dot.style.height = s.size + 'px';
+
+  const name = document.createElement('div');
+  name.className = 'star-name';
+  name.textContent = s.name;
+
+  const dist = document.createElement('div');
+  dist.className = 'star-dist';
+  dist.textContent = s.distance;
+
+  pin.append(dot, name, dist);
+  sky.appendChild(pin);
+
+  function openPanel() {
+    panelLabel.textContent = s.name;
+    panelDist.textContent  = s.distance;
+    panelNote.textContent  = s.note;
+    panel.classList.add('open');
+    panel.setAttribute('aria-hidden', 'false');
+    overlay.style.display = 'block';
+    panelClose.focus();
+  }
+  pin.addEventListener('click', openPanel);
+  pin.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); openPanel(); } });
+});
+
+function closePanel() {
+  panel.classList.remove('open');
+  panel.setAttribute('aria-hidden', 'true');
+  overlay.style.display = 'none';
+}
+panelClose.addEventListener('click', closePanel);
+overlay.addEventListener('click', closePanel);
+document.addEventListener('keydown', e => { if (e.key==='Escape') closePanel(); });
+</script>
+</body>
+</html>

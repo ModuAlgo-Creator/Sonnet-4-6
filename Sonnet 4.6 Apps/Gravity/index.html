@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gravity</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; background: #03020a; overflow: hidden; }
+canvas { display: block; }
+.hint {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: -apple-system, sans-serif;
+  font-size: 10px;
+  color: rgba(180, 170, 230, 0.18);
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  white-space: normal; width: 90vw; text-align: center;
+}
+.s46-mark {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: rgba(255,255,255,0.22);
+  pointer-events: none;
+  user-select: none;
+  font-family: Georgia, serif;
+  font-size: 10px;
+  letter-spacing: 0.07em;
+}
+</style>
+</head>
+<body>
+  <div class="s46-mark"><svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true"><path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span>4.6</span></div>
+  <canvas id="c"></canvas>
+  <div class="hint">click to place mass &nbsp;·&nbsp; drag to give velocity &nbsp;·&nbsp; everything pulls everything</div>
+  <a href="../index.html" style="position:fixed;bottom:14px;right:14px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ── Constants ────────────────────────────────────────────────────
+const G          = 600;    // gravitational constant
+const SOFTENING2 = 400;    // softening radius², prevents singularity at r=0
+const DT         = 0.016;  // simulation timestep (seconds)
+const SUBSTEPS   = 4;      // physics substeps per frame
+const MAX_TRAIL  = 80;     // trail history length
+
+// ── Stars (background) ───────────────────────────────────────────
+const STARS = Array.from({ length: 220 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  r: Math.random() * 1.1 + 0.2,
+  a: 0.08 + Math.random() * 0.22,
+}));
+
+// ── Bodies ───────────────────────────────────────────────────────
+let bodies = [];
+let nextId  = 0;
+
+function hueFromMass(mass) {
+  // small mass → blue-white, large mass → orange-gold
+  return mass < 60 ? 210 + (60 - mass) * 1.4 : 38 + (mass - 60) * 0.25;
+}
+
+function makeBody(x, y, vx, vy, mass) {
+  return {
+    id:     nextId++,
+    x, y,
+    vx: vx || 0,
+    vy: vy || 0,
+    mass,
+    radius: Math.sqrt(mass) * 1.9,
+    hue:    hueFromMass(mass),
+    trail:  [],
+    flash:  0,   // brightness multiplier; 1 = normal, >1 = merge flash
+  };
+}
+
+function initBodies() {
+  bodies = [];
+  const cx = W / 2, cy = H / 2;
+
+  // Central mass
+  bodies.push(makeBody(cx, cy, 0, 0, 280));
+
+  // Orbiting bodies at varied distances and inclinations
+  const configs = [
+    { dist: 90,  mass: 8  },
+    { dist: 130, mass: 18 },
+    { dist: 170, mass: 6  },
+    { dist: 210, mass: 25 },
+    { dist: 255, mass: 10 },
+    { dist: 300, mass: 14 },
+    { dist: 155, mass: 5  },
+    { dist: 230, mass: 7  },
+  ];
+
+  for (let i = 0; i < configs.length; i++) {
+    const { dist, mass } = configs[i];
+    const angle = (i / configs.length) * Math.PI * 2 + Math.random() * 0.4;
+    const x  = cx + Math.cos(angle) * dist;
+    const y  = cy + Math.sin(angle) * dist;
+    const v  = Math.sqrt(G * 280 / dist) * (0.85 + Math.random() * 0.2);
+    const vx = -Math.sin(angle) * v;
+    const vy =  Math.cos(angle) * v;
+    bodies.push(makeBody(x, y, vx, vy, mass));
+  }
+}
+
+initBodies();
+
+// ── Physics ──────────────────────────────────────────────────────
+function integrate(dt) {
+  const n  = bodies.length;
+  const ax = new Float64Array(n);
+  const ay = new Float64Array(n);
+
+  // Pairwise gravitational accelerations
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const dx    = bodies[j].x - bodies[i].x;
+      const dy    = bodies[j].y - bodies[i].y;
+      const dist2 = dx * dx + dy * dy + SOFTENING2;
+      const dist  = Math.sqrt(dist2);
+      const f     = G / dist2;
+
+      ax[i] += f * bodies[j].mass * dx / dist;
+      ay[i] += f * bodies[j].mass * dy / dist;
+      ax[j] -= f * bodies[i].mass * dx / dist;
+      ay[j] -= f * bodies[i].mass * dy / dist;
+    }
+  }
+
+  // Euler integration + trail recording
+  for (let i = 0; i < n; i++) {
+    const b = bodies[i];
+    b.vx += ax[i] * dt;
+    b.vy += ay[i] * dt;
+    b.x  += b.vx  * dt;
+    b.y  += b.vy  * dt;
+  }
+}
+
+function recordTrails() {
+  for (const b of bodies) {
+    b.trail.push({ x: b.x, y: b.y });
+    if (b.trail.length > MAX_TRAIL) b.trail.shift();
+  }
+}
+
+function mergeBodies() {
+  const remove = new Set();
+  for (let i = 0; i < bodies.length; i++) {
+    if (remove.has(i)) continue;
+    for (let j = i + 1; j < bodies.length; j++) {
+      if (remove.has(j)) continue;
+      const dx   = bodies[j].x - bodies[i].x;
+      const dy   = bodies[j].y - bodies[i].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < bodies[i].radius + bodies[j].radius) {
+        const m = bodies[i].mass + bodies[j].mass;
+        bodies[i].vx = (bodies[i].vx * bodies[i].mass + bodies[j].vx * bodies[j].mass) / m;
+        bodies[i].vy = (bodies[i].vy * bodies[i].mass + bodies[j].vy * bodies[j].mass) / m;
+        bodies[i].x  = (bodies[i].x  * bodies[i].mass + bodies[j].x  * bodies[j].mass) / m;
+        bodies[i].y  = (bodies[i].y  * bodies[i].mass + bodies[j].y  * bodies[j].mass) / m;
+        bodies[i].mass   = m;
+        bodies[i].radius = Math.sqrt(m) * 1.9;
+        bodies[i].hue    = hueFromMass(m);
+        bodies[i].flash  = 2.8;
+        // Keep older trail
+        remove.add(j);
+      }
+    }
+  }
+  if (remove.size) bodies = bodies.filter((_, i) => !remove.has(i));
+}
+
+// ── Drawing ──────────────────────────────────────────────────────
+function draw() {
+  // Full clear each frame
+  ctx.fillStyle = '#03020a';
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars
+  for (const s of STARS) {
+    ctx.beginPath();
+    ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(215, 210, 255, ${s.a})`;
+    ctx.fill();
+  }
+
+  // Trails
+  for (const b of bodies) {
+    const len = b.trail.length;
+    if (len < 2) continue;
+    for (let i = 1; i < len; i++) {
+      const alpha = (i / len) * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(b.trail[i - 1].x, b.trail[i - 1].y);
+      ctx.lineTo(b.trail[i].x, b.trail[i].y);
+      ctx.strokeStyle = `hsla(${b.hue}, 55%, 70%, ${alpha})`;
+      ctx.lineWidth = 0.7 + (i / len) * 0.6;
+      ctx.stroke();
+    }
+  }
+
+  // Bodies
+  for (const b of bodies) {
+    const bri = Math.min(b.flash, 2.8);
+
+    // Outer glow
+    const gR = b.radius * 2.8 + (bri > 1 ? 22 : 0);
+    const g  = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, gR);
+    g.addColorStop(0,   `hsla(${b.hue}, 70%, 90%, ${0.35 * bri})`);
+    g.addColorStop(0.4, `hsla(${b.hue}, 60%, 70%, ${0.12 * bri})`);
+    g.addColorStop(1,   `hsla(${b.hue}, 50%, 55%, 0)`);
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, gR, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // Core
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${b.hue}, 70%, 90%, ${Math.min(0.95, bri * 0.65)})`;
+    ctx.fill();
+
+    // Fade flash
+    if (b.flash > 1) b.flash = Math.max(1, b.flash - 0.055);
+  }
+}
+
+// ── Drag-to-launch preview ───────────────────────────────────────
+let drag = null;
+
+function drawPreview() {
+  if (!drag || !drag.end) return;
+  const dx = drag.end.x - drag.start.x;
+  const dy = drag.end.y - drag.start.y;
+  const speed = Math.sqrt(dx * dx + dy * dy);
+  const mass  = 12 + Math.min(speed * 0.45, 90);
+  const r     = Math.sqrt(mass) * 1.9;
+
+  // Ghost body
+  ctx.beginPath();
+  ctx.arc(drag.start.x, drag.start.y, r, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(200, 190, 255, 0.28)`;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Velocity arrow
+  if (speed > 4) {
+    ctx.beginPath();
+    ctx.moveTo(drag.start.x, drag.start.y);
+    ctx.lineTo(drag.start.x + dx, drag.start.y + dy);
+    ctx.strokeStyle = `rgba(200, 190, 255, 0.14)`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+}
+
+// ── Input ────────────────────────────────────────────────────────
+function launchBody(sx, sy, ex, ey) {
+  const dx   = ex - sx;
+  const dy   = ey - sy;
+  const speed = Math.sqrt(dx * dx + dy * dy);
+  const mass  = 12 + Math.min(speed * 0.45, 90);
+  bodies.push(makeBody(sx, sy, dx * 0.14, dy * 0.14, mass));
+}
+
+canvas.addEventListener('mousedown', e => {
+  drag = { start: { x: e.clientX, y: e.clientY }, end: null };
+});
+
+canvas.addEventListener('mousemove', e => {
+  if (drag) drag.end = { x: e.clientX, y: e.clientY };
+});
+
+canvas.addEventListener('mouseup', e => {
+  if (!drag) return;
+  launchBody(drag.start.x, drag.start.y, e.clientX, e.clientY);
+  drag = null;
+});
+
+canvas.addEventListener('mouseleave', () => { drag = null; });
+
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  drag = { start: { x: t.clientX, y: t.clientY }, end: null };
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (drag) {
+    const t = e.touches[0];
+    drag.end = { x: t.clientX, y: t.clientY };
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+  e.preventDefault();
+  if (!drag) return;
+  const t = e.changedTouches[0];
+  launchBody(drag.start.x, drag.start.y, t.clientX, t.clientY);
+  drag = null;
+}, { passive: false });
+
+// ── Main loop ────────────────────────────────────────────────────
+let lastTime  = 0;
+let trailTick = 0;
+
+function loop(now) {
+  const ft = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  const sub = DT / SUBSTEPS;
+  for (let s = 0; s < SUBSTEPS; s++) integrate(sub);
+  mergeBodies();
+
+  // Record trail less often than render (every 2nd frame)
+  trailTick++;
+  if (trailTick % 2 === 0) recordTrails();
+
+  draw();
+  drawPreview();
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

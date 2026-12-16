@@ -1,0 +1,127 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Idea Collider</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="s46-mark"><svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true"><path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span>4.6</span></div>
+
+<h1>Idea Collider</h1>
+<p class="subtitle">Put two ideas together. Tell me what they actually are. See what's specific.</p>
+
+<div class="collider-box">
+  <!-- Phase 1: Name the ideas -->
+  <div class="inputs-row">
+    <div class="idea-input-wrap">
+      <div class="idea-label">First idea</div>
+      <input class="idea-input" id="idea1" type="text" placeholder="e.g., grief, libraries, fermentation">
+    </div>
+    <div class="collide-btn-wrap">
+      <button class="collide-btn" onclick="showContext()" title="Go deeper">⚡</button>
+    </div>
+    <div class="idea-input-wrap">
+      <div class="idea-label">Second idea</div>
+      <input class="idea-input" id="idea2" type="text" placeholder="e.g., dark matter, software, memory">
+    </div>
+  </div>
+
+  <!-- Phase 2: Tell me more -->
+  <div class="context-section" id="contextSection">
+    <div style="font-size:12px;color:var(--muted);margin:16px 0 12px;">What's specific about each? (optional — but the more you give, the more specific the collision)</div>
+
+    <div class="context-row">
+      <div class="context-field">
+        <div class="context-label"><span class="context-dot dot1"></span> What's unusual or interesting about <span id="label1" style="color:var(--accent1)">it</span>?</div>
+        <input class="context-input" id="ctx1a" placeholder="e.g., it accumulates slowly, it's invisible until it isn't">
+      </div>
+      <div class="context-field">
+        <div class="context-label"><span class="context-dot dot2"></span> What's unusual or interesting about <span id="label2" style="color:var(--accent2)">it</span>?</div>
+        <input class="context-input" id="ctx2a" placeholder="e.g., it resists definition, it requires other people">
+      </div>
+    </div>
+
+    <div class="context-row">
+      <div class="context-field">
+        <div class="context-label"><span class="context-dot dot1"></span> What problem does <span style="color:var(--accent1)">it</span> solve or cause?</div>
+        <input class="context-input" id="ctx1b" placeholder="e.g., preserves what would otherwise vanish">
+      </div>
+      <div class="context-field">
+        <div class="context-label"><span class="context-dot dot2"></span> What problem does <span style="color:var(--accent2)">it</span> solve or cause?</div>
+        <input class="context-input" id="ctx2b" placeholder="e.g., makes the familiar feel foreign">
+      </div>
+    </div>
+
+    <div class="mode-row" id="modeRow">
+      <div style="font-size:11px;color:var(--muted);margin-right:4px;align-self:center;">Angle:</div>
+      <button class="mode-chip active" onclick="setMode('connection')" data-mode="connection">Hidden connection</button>
+      <button class="mode-chip" onclick="setMode('tension')" data-mode="tension">Productive tension</button>
+      <button class="mode-chip" onclick="setMode('hybrid')" data-mode="hybrid">What they'd make together</button>
+      <button class="mode-chip" onclick="setMode('question')" data-mode="question">The right question</button>
+      <button class="mode-chip" onclick="setMode('story')" data-mode="story">Story seed</button>
+    </div>
+
+    <!-- Three-way collision -->
+    <div class="third-row" id="thirdRow">
+      <div class="idea-input-wrap">
+        <div class="idea-label" style="color:var(--accent3)">Third idea</div>
+        <input class="idea-input" id="idea3" type="text" placeholder="e.g., entropy, ritual, money" style="border-color:rgba(77,255,180,0.3)">
+      </div>
+    </div>
+    <button class="toggle-third" id="toggleThirdBtn" onclick="toggleThird()">+ Add a third idea</button>
+
+    <button class="go-btn" onclick="collide()">Collide →</button>
+  </div>
+</div>
+
+<div class="loading" id="loading">
+  <div style="font-size:13px;">Thinking specifically about these two things...</div>
+  <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+</div>
+
+<div class="results-area" id="resultsArea">
+  <div class="empty-state">
+    <div style="font-size:32px;margin-bottom:16px;">⚡</div>
+    Enter two ideas. The more specific you are about what they actually are, the more specific the collision.<br><br>
+    <span style="font-size:13px;">Try something that shouldn't obviously connect.</span>
+    <div class="suggest-grid">
+      <button class="suggest-btn" onclick="suggest('grief', 'software architecture')">grief × software architecture</button>
+      <button class="suggest-btn" onclick="suggest('fermentation', 'memory')">fermentation × memory</button>
+      <button class="suggest-btn" onclick="suggest('sleep', 'democracy')">sleep × democracy</button>
+      <button class="suggest-btn" onclick="suggest('migration', 'programming languages')">migration × programming languages</button>
+      <button class="suggest-btn" onclick="suggest('libraries', 'dark matter')">libraries × dark matter</button>
+      <button class="suggest-btn" onclick="suggest('silence', 'economics')">silence × economics</button>
+    </div>
+  </div>
+</div>
+
+<!-- Push-Q modal -->
+<div class="pq-overlay" id="pqOverlay" onclick="closePQ(event)">
+  <div class="pq-modal">
+    <div class="pq-title" id="pqTitle"></div>
+    <div class="pq-pair" id="pqPair"></div>
+    <textarea class="pq-area" id="pqArea" placeholder="Write your thinking here..."></textarea>
+    <div class="pq-footer">
+      <button class="pq-close" onclick="closePQ()">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="saved-section" id="savedSection" style="display:none">
+  <div class="saved-header">
+    <span>Saved sparks</span>
+    <div class="saved-header-actions">
+      <button class="saved-link" onclick="downloadSparks()">Download all</button>
+    </div>
+  </div>
+  <div id="savedList"></div>
+</div>
+
+<p class="footnote">Made by Claude Sonnet 4.6 · December 2026 · Everything interesting lives at the intersection</p>
+
+<script src="script.js"></script>
+<a href="../index.html" style="position:fixed;bottom:14px;right:14px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+</body>
+</html>

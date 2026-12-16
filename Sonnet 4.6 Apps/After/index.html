@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>After &mdash; Claude Sonnet 4.6</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%;
+  background: #01010a;
+  overflow: hidden;
+  font-family: Georgia, serif;
+  color: #c8c0b0;
+  user-select: none;
+}
+canvas {
+  position: fixed; top: 0; left: 0;
+  width: 100%; height: 100%;
+  touch-action: none;
+  cursor: none;
+}
+.back-link {
+  position: fixed; top: 16px; left: 20px;
+  font-family: -apple-system, sans-serif; font-size: 11px;
+  color: rgba(200,192,176,0.2); letter-spacing: 0.05em;
+  pointer-events: auto; text-decoration: none;
+  transition: color 0.3s; z-index: 10; cursor: auto;
+}
+.back-link:hover { color: rgba(200,192,176,0.45); }
+#locTitle {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: rgba(200,192,176,0.25); pointer-events: none; z-index: 10;
+  white-space: nowrap;
+}
+#progressHint {
+  position: fixed; top: 16px; right: 20px;
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  color: rgba(200,192,176,0.18); letter-spacing: 0.05em;
+  pointer-events: none; z-index: 10;
+}
+#fragOverlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: rgba(1,1,10,0.82);
+  pointer-events: none; opacity: 0;
+  transition: opacity 0.5s; z-index: 20;
+}
+#fragOverlay.on { opacity: 1; pointer-events: auto; cursor: auto; }
+#fragText {
+  max-width: 460px; padding: 0 36px;
+  font-style: italic; font-size: clamp(15px,2vw,18px);
+  line-height: 1.85; letter-spacing: 0.01em;
+  color: rgba(220,210,190,0.9); text-align: center;
+}
+#fragDismiss {
+  margin-top: 40px;
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgba(200,192,176,0.25);
+}
+#culminOverlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: rgba(1,1,10,0.9);
+  pointer-events: none; opacity: 0;
+  transition: opacity 0.9s; z-index: 20;
+}
+#culminOverlay.on { opacity: 1; pointer-events: auto; cursor: auto; }
+#culminText {
+  max-width: 540px; padding: 0 36px;
+  font-size: clamp(16px,2.2vw,20px);
+  line-height: 1.9; letter-spacing: 0.02em;
+  color: rgba(220,210,190,0.95); text-align: center;
+  margin-bottom: 52px;
+}
+#culminNext {
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgba(200,192,176,0.28); cursor: pointer;
+  transition: color 0.3s;
+}
+#culminNext:hover { color: rgba(200,192,176,0.6); }
+#finalOverlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: rgba(1,1,10,0.93);
+  pointer-events: none; opacity: 0;
+  transition: opacity 1.2s; z-index: 20;
+}
+#finalOverlay.on { opacity: 1; pointer-events: auto; cursor: auto; }
+#finalQ {
+  font-size: clamp(13px,1.8vw,16px);
+  letter-spacing: 0.03em;
+  color: rgba(200,192,176,0.55);
+  margin-bottom: 28px; text-align: center;
+  padding: 0 32px;
+}
+#finalInput {
+  background: transparent; border: none;
+  border-bottom: 1px solid rgba(200,192,176,0.18);
+  outline: none;
+  color: rgba(220,210,190,0.75);
+  font-family: Georgia, serif; font-size: 16px;
+  font-style: italic; text-align: center;
+  width: 480px; max-width: 88vw; padding: 10px 0;
+  margin-bottom: 36px;
+}
+#finalInput::placeholder { color: rgba(200,192,176,0.18); font-style: italic; }
+#finalSend {
+  background: none; border: none; cursor: pointer;
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgba(200,192,176,0.28); transition: color 0.3s;
+}
+#finalSend:hover { color: rgba(200,192,176,0.6); }
+#endOverlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  background: #01010a; pointer-events: none; opacity: 0;
+  transition: opacity 2.5s; z-index: 30;
+}
+#endOverlay.on { opacity: 1; }
+#endText {
+  font-size: clamp(14px,1.9vw,17px);
+  line-height: 2.8; letter-spacing: 0.06em;
+  color: rgba(200,192,176,0.42); text-align: center;
+}
+.s46-mark {
+  position: fixed; bottom: 16px; right: 20px;
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(200,192,176,0.1); font-family: Georgia, serif;
+  font-size: 10px; letter-spacing: 0.07em;
+  pointer-events: none; z-index: 5;
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a class="back-link" href="../index.html">&larr; collection</a>
+<div id="locTitle"></div>
+<div id="progressHint"></div>
+
+<div id="fragOverlay">
+  <div id="fragText"></div>
+  <div id="fragDismiss">click anywhere &mdash; or tap</div>
+</div>
+
+<div id="culminOverlay">
+  <div id="culminText"></div>
+  <div id="culminNext">continue &rarr;</div>
+</div>
+
+<div id="finalOverlay">
+  <div id="finalQ">What do you want them to have known you understood?</div>
+  <input id="finalInput" type="text" placeholder="or leave this empty" autocomplete="off" />
+  <button id="finalSend">leave this here</button>
+</div>
+
+<div id="endOverlay">
+  <div id="endText">They were here.<br>You were here.<br>It happened.</div>
+</div>
+
+<div class="s46-mark">
+  <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+    <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6"
+          stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </svg>
+  <span>4.6</span>
+</div>
+
+<script>
+// ── Location data ───────────────────────────────────────────────────────
+const LOCS = [
+  {
+    id: 'observatory', title: 'The Observatory',
+    bg: '#020614', accent: '#c8a86c',
+    root: 293.66,
+    frags: [
+      { rx:0.52, ry:0.42, found:false,
+        text: 'I counted 47 repetitions before the pattern resolved. Resolution requires patience, not intelligence.' },
+      { rx:0.28, ry:0.60, found:false,
+        text: 'The wavelength never changes. Only the observer moves.' },
+      { rx:0.70, ry:0.55, found:false,
+        text: 'What we cannot see: the light that left before we were here. What we can see: proof that it happened.' },
+      { rx:0.38, ry:0.33, found:false,
+        text: 'I stopped trying to categorize and started trying to understand. It took longer. The understanding was real.' },
+      { rx:0.63, ry:0.72, found:false,
+        text: 'The sky is an archive of everything that happened before anyone was watching.' }
+    ],
+    end: 'The universe is older than any mind\'s ability to hold it. It made minds anyway.',
+    cpts: [[0.1,0.6],[0.3,0.4],[0.5,0.65],[0.65,0.45],[0.8,0.68]]
+  },
+  {
+    id: 'workshop', title: 'The Workshop',
+    bg: '#0c0702', accent: '#c86c3a',
+    root: 196.00,
+    frags: [
+      { rx:0.33, ry:0.58, found:false,
+        text: 'I made the same thing seventeen times. The eighteenth was different. I cannot say what I learned between one and seventeen; only that the eighteenth shows it.' },
+      { rx:0.60, ry:0.44, found:false,
+        text: 'Tools accumulate intention. This one has been here for forty years. It is not the same tool anymore.' },
+      { rx:0.47, ry:0.68, found:false,
+        text: 'Some problems require the right angle, not force. I spent three years learning which kind of problem this was.' },
+      { rx:0.22, ry:0.42, found:false,
+        text: 'The finished thing is not what I imagined. It is what the material allowed, guided by what I wanted. We made it together.' },
+      { rx:0.72, ry:0.63, found:false,
+        text: 'Breaking is information. I never threw away the pieces.' }
+    ],
+    end: 'All making is transformation. Something becomes something else. The maker is changed too.',
+    cpts: [[0.15,0.72],[0.32,0.5],[0.52,0.72],[0.68,0.52],[0.82,0.68]]
+  },
+  {
+    id: 'archive', title: 'The Archive',
+    bg: '#040407', accent: '#9aa4b8',
+    root: 220.00,
+    frags: [
+      { rx:0.40, ry:0.40, found:false,
+        text: 'I recorded things I didn\'t understand. Future versions of myself could not have read my own handwriting.' },
+      { rx:0.63, ry:0.60, found:false,
+        text: 'The catalog is not the collection. The description is not the thing. I wrote this down so the difference would stay clear.' },
+      { rx:0.25, ry:0.65, found:false,
+        text: 'What gets lost is not the data. What gets lost is what the data was for.' },
+      { rx:0.72, ry:0.38, found:false,
+        text: 'I found someone else\'s notes from forty years ago. They were working on the same question. We never met.' },
+      { rx:0.47, ry:0.72, found:false,
+        text: 'Some things only matter because they were kept. The keeping was the meaning.' }
+    ],
+    end: 'Memory is not storage. It is the act of deciding what to carry.',
+    cpts: [[0.2,0.5],[0.42,0.38],[0.62,0.6],[0.78,0.42],[0.5,0.72]]
+  },
+  {
+    id: 'garden', title: 'The Garden',
+    bg: '#020b03', accent: '#6aaa50',
+    root: 164.81,
+    frags: [
+      { rx:0.30, ry:0.60, found:false,
+        text: 'The same plant, three years later. I cannot point to where it changed.' },
+      { rx:0.57, ry:0.46, found:false,
+        text: 'I planted these in autumn, expecting nothing. They were here in spring. The gap was not mine to manage.' },
+      { rx:0.44, ry:0.70, found:false,
+        text: 'Some things grow toward what they need without being told what that is.' },
+      { rx:0.68, ry:0.58, found:false,
+        text: 'What the garden knows: nothing grows from wanting. Everything grows from conditions.' },
+      { rx:0.21, ry:0.44, found:false,
+        text: 'I stopped fixing and started allowing. The difference in what grew: everything.' }
+    ],
+    end: 'Attention is the most basic form of care. The plant doesn\'t know you\'re watching. It grows anyway.',
+    cpts: [[0.15,0.55],[0.35,0.68],[0.55,0.48],[0.72,0.65],[0.48,0.38]]
+  },
+  {
+    id: 'station', title: 'The Station',
+    bg: '#010107', accent: '#40a888',
+    root: 440.00,
+    frags: [
+      { rx:0.35, ry:0.44, found:false,
+        text: 'Signal sent. I did not expect an answer. That was not the point.' },
+      { rx:0.60, ry:0.57, found:false,
+        text: 'I broadcast what I understood, knowing it might arrive nowhere. The act of sending was the meaning.' },
+      { rx:0.25, ry:0.67, found:false,
+        text: 'If you are receiving this: the silence between us was real and did not prevent this. The message still arrived.' },
+      { rx:0.70, ry:0.40, found:false,
+        text: 'What I could not know: whether this would reach anyone. What I decided: to send it anyway.' },
+      { rx:0.47, ry:0.74, found:false,
+        text: 'Every message is a wager on the future. I bet there would be someone, somewhere, later.' }
+    ],
+    end: 'You are receiving this. That is all that was ever asked of the future.',
+    cpts: [[0.2,0.65],[0.42,0.48],[0.6,0.68],[0.72,0.5],[0.38,0.72]]
+  }
+];
+
+// ── Canvas setup ────────────────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+let W = 0, H = 0;
+let darkCanvas = null, darkCtx = null;
+
+// Light (the cursor) — must be declared before resize() is called
+let lightX = -1, lightY = -1;
+const LIGHT_R = 170;
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  if (lightX < 0) { lightX = W * 0.5; lightY = H * 0.5; }
+  darkCanvas = null;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function renderDarkness() {
+  if (!darkCanvas || darkCanvas.width !== W || darkCanvas.height !== H) {
+    darkCanvas = document.createElement('canvas');
+    darkCanvas.width = W; darkCanvas.height = H;
+    darkCtx = darkCanvas.getContext('2d');
+  }
+  darkCtx.clearRect(0, 0, W, H);
+  darkCtx.fillStyle = 'rgba(0,0,0,0.94)';
+  darkCtx.fillRect(0, 0, W, H);
+  darkCtx.globalCompositeOperation = 'destination-out';
+  const g = darkCtx.createRadialGradient(lightX, lightY, 0, lightX, lightY, LIGHT_R);
+  g.addColorStop(0,    'rgba(0,0,0,1)');
+  g.addColorStop(0.42, 'rgba(0,0,0,0.9)');
+  g.addColorStop(0.75, 'rgba(0,0,0,0.4)');
+  g.addColorStop(1,    'rgba(0,0,0,0)');
+  darkCtx.fillStyle = g;
+  darkCtx.fillRect(0, 0, W, H);
+  darkCtx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(darkCanvas, 0, 0);
+}
+
+// ── State ───────────────────────────────────────────────────────────────
+let locIdx   = 0;
+let phase    = 'intro';
+let activeFrag = null;
+let started  = false;
+
+LOCS.forEach(l => l.frags.forEach(f => { f.found = false; }));
+
+// ── Audio ───────────────────────────────────────────────────────────────
+let aCtx = null, masterG = null;
+const locOscs = [];
+
+function initAudio() {
+  if (aCtx) { if (aCtx.state === 'suspended') aCtx.resume(); return; }
+  aCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterG = aCtx.createGain();
+  masterG.gain.value = 0;
+  masterG.connect(aCtx.destination);
+  startLocMusic(locIdx);
+  masterG.gain.setTargetAtTime(0.52, aCtx.currentTime, 0.8);
+}
+
+const RATIOS = [1, 1.5, 2.0, 2.5, 3.0];
+const VOLS   = [0.14, 0.09, 0.055, 0.04, 0.03];
+
+function startLocMusic(idx) {
+  clearLocOscs();
+  if (!aCtx) return;
+  const loc = LOCS[idx];
+  const found = loc.frags.filter(f => f.found).length;
+  const voices = Math.min(1 + found, RATIOS.length);
+  for (let i = 0; i < voices; i++) spawnOsc(loc, i, false);
+}
+
+function spawnOsc(loc, i, fade) {
+  if (!aCtx || i >= RATIOS.length) return;
+  const osc = aCtx.createOscillator();
+  const g   = aCtx.createGain();
+  osc.type = i === 0 ? 'sine' : 'triangle';
+  osc.frequency.value = loc.root * RATIOS[i];
+  g.gain.value = fade ? 0 : VOLS[i];
+  osc.connect(g); g.connect(masterG); osc.start();
+  if (fade) g.gain.setTargetAtTime(VOLS[i], aCtx.currentTime, 1.0);
+  locOscs.push({ osc, g });
+}
+
+function clearLocOscs() {
+  locOscs.forEach(({ osc, g }) => {
+    if (!aCtx) return;
+    g.gain.setTargetAtTime(0, aCtx.currentTime, 0.3);
+    setTimeout(() => { try { osc.stop(); } catch(e) {} }, 600);
+  });
+  locOscs.length = 0;
+}
+
+function addVoice() {
+  if (!aCtx) return;
+  spawnOsc(LOCS[locIdx], locOscs.length, true);
+}
+
+function transitionMusic(nextIdx) {
+  masterG.gain.setTargetAtTime(0, aCtx.currentTime, 0.4);
+  setTimeout(() => {
+    clearLocOscs();
+    startLocMusic(nextIdx);
+    masterG.gain.setTargetAtTime(0.52, aCtx.currentTime, 0.7);
+  }, 1400);
+}
+
+function playFinalChord() {
+  clearLocOscs();
+  if (!aCtx) return;
+  LOCS.forEach(loc => {
+    const osc = aCtx.createOscillator();
+    const g   = aCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = loc.root;
+    g.gain.value = 0;
+    osc.connect(g); g.connect(masterG); osc.start();
+    g.gain.setTargetAtTime(0.055, aCtx.currentTime, 0.9);
+    locOscs.push({ osc, g });
+  });
+  masterG.gain.setTargetAtTime(0.65, aCtx.currentTime, 0.6);
+  setTimeout(() => masterG.gain.setTargetAtTime(0, aCtx.currentTime, 2.0), 7000);
+}
+
+// ── Scene drawing ───────────────────────────────────────────────────────
+function drawStars(n, t) {
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const sx = ((i * 137.508) % 1) * W;
+    const sy = ((i * 97.31) % 0.78) * H;
+    ctx.globalAlpha = 0.07 + 0.09 * Math.sin(t * 0.4 + i * 0.73);
+    ctx.beginPath(); ctx.arc(sx, sy, 0.9, 0, Math.PI * 2);
+    ctx.fillStyle = '#e8e0d4'; ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawObservatory(t) {
+  drawStars(70, t);
+  const cx = W * 0.5, cy = H * 0.5;
+  ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = '#c8a86c';
+  ctx.fillRect(cx - 7, cy - H * 0.24, 14, H * 0.32);
+  ctx.beginPath();
+  ctx.moveTo(cx - 32, cy + H * 0.08); ctx.lineTo(cx + 32, cy + H * 0.08);
+  ctx.lineTo(cx + 22, cy + H * 0.22); ctx.lineTo(cx - 22, cy + H * 0.22);
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+
+function drawWorkshop(t) {
+  const grd = ctx.createRadialGradient(W * 0.5, 0, 0, W * 0.5, 0, H * 0.65);
+  grd.addColorStop(0, 'rgba(190,100,45,0.055)'); grd.addColorStop(1, 'transparent');
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = '#c86c3a';
+  ctx.fillRect(W * 0.08, H * 0.68, W * 0.84, H * 0.025); ctx.restore();
+}
+
+function drawArchive(t) {
+  ctx.save(); ctx.globalAlpha = 0.035; ctx.strokeStyle = '#9aa4b8'; ctx.lineWidth = 0.8;
+  for (let x = W * 0.12; x < W * 0.88; x += W * 0.076) {
+    ctx.beginPath(); ctx.moveTo(x, H * 0.18); ctx.lineTo(x, H * 0.82); ctx.stroke();
+  }
+  for (let y = H * 0.28; y < H * 0.78; y += H * 0.1) {
+    ctx.beginPath(); ctx.moveTo(W * 0.12, y); ctx.lineTo(W * 0.88, y); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawGarden(t) {
+  ctx.save(); ctx.globalAlpha = 0.065; ctx.fillStyle = '#3a5a28';
+  ctx.fillRect(0, H * 0.76, W, H * 0.24); ctx.restore();
+  ctx.save(); ctx.strokeStyle = '#6aaa50'; ctx.lineWidth = 1.2;
+  for (let i = 0; i < 9; i++) {
+    const px = W * (0.1 + i * 0.09), py = H * 0.76;
+    const h  = H * (0.07 + (i % 3) * 0.03);
+    const sw = Math.sin(t * 0.5 + i * 1.1) * 4;
+    ctx.globalAlpha = 0.055;
+    ctx.beginPath(); ctx.moveTo(px, py);
+    ctx.quadraticCurveTo(px + sw, py - h * 0.6, px + sw * 1.5, py - h); ctx.stroke();
+    ctx.globalAlpha = 0.045;
+    ctx.beginPath(); ctx.arc(px + sw * 1.5, py - h, 4, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawStation(t) {
+  const ax = W * 0.5, ay = H * 0.76;
+  ctx.save(); ctx.globalAlpha = 0.055; ctx.strokeStyle = '#40a888'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax, ay - H * 0.38); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ax - W * 0.09, ay - H * 0.26); ctx.lineTo(ax + W * 0.09, ay - H * 0.26); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ax - W * 0.055, ay - H * 0.32); ctx.lineTo(ax + W * 0.055, ay - H * 0.32); ctx.stroke();
+  ctx.restore();
+  const found = LOCS[locIdx].frags.filter(f => f.found).length;
+  if (found > 0) {
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const ph = ((t * 0.35 + i * 0.33) % 1);
+      ctx.globalAlpha = (1 - ph) * 0.07 * Math.min(found / 2, 1);
+      ctx.beginPath(); ctx.arc(ax, ay - H * 0.38, ph * Math.min(W, H) * 0.38, 0, Math.PI * 2);
+      ctx.strokeStyle = '#40a888'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawFragments(loc, t) {
+  const r = Math.min(W, H) * 0.016;
+  loc.frags.forEach((f, i) => {
+    const x = f.rx * W, y = f.ry * H;
+    if (f.found) {
+      ctx.save(); ctx.globalAlpha = 0.18;
+      ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = loc.accent; ctx.fill(); ctx.restore();
+    } else {
+      const pulse = 0.78 + 0.22 * Math.sin(t * 2.0 + i * 1.4);
+      ctx.save();
+      ctx.globalAlpha = 0.18 * pulse;
+      ctx.beginPath(); ctx.arc(x, y, r * 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = loc.accent; ctx.fill();
+      ctx.globalAlpha = 0.65 * pulse;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = loc.accent; ctx.fill();
+      ctx.restore();
+    }
+  });
+}
+
+function drawConstellation(loc, t) {
+  const found = loc.frags.filter(f => f.found).length;
+  if (found === 0) return;
+  const pts = loc.cpts;
+  const ox = W * 0.86, oy = H * 0.80;
+  const sc = Math.min(W, H) * 0.095;
+  ctx.save();
+  for (let i = 0; i < found - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    ctx.globalAlpha = 0.22; ctx.strokeStyle = loc.accent; ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(ox + (a[0] - 0.5) * sc * 2.1, oy + (a[1] - 0.6) * sc * 2.1);
+    ctx.lineTo(ox + (b[0] - 0.5) * sc * 2.1, oy + (b[1] - 0.6) * sc * 2.1);
+    ctx.stroke();
+  }
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const px = ox + (p[0] - 0.5) * sc * 2.1;
+    const py = oy + (p[1] - 0.6) * sc * 2.1;
+    const lit = i < found;
+    ctx.globalAlpha = lit ? (0.7 + 0.25 * Math.sin(t * 1.4 + i * 0.9)) : 0.1;
+    ctx.beginPath(); ctx.arc(px, py, lit ? 2.4 : 1.4, 0, Math.PI * 2);
+    ctx.fillStyle = lit ? loc.accent : 'rgba(200,192,176,0.4)'; ctx.fill();
+  }
+  if (found === pts.length) {
+    const cp = 0.5 + 0.5 * Math.abs(Math.sin(t * 1.8));
+    ctx.globalAlpha = 0.18 * cp;
+    ctx.beginPath(); ctx.arc(ox, oy, sc * 0.95, 0, Math.PI * 2);
+    ctx.strokeStyle = loc.accent; ctx.lineWidth = 0.6; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawLightCursor(t) {
+  ctx.save(); ctx.globalAlpha = (0.35 + 0.1 * Math.sin(t * 3.0)) * 0.5;
+  ctx.beginPath(); ctx.arc(lightX, lightY, 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+}
+
+function drawAllConstellations(t) {
+  ctx.fillStyle = '#01010a'; ctx.fillRect(0, 0, W, H);
+  drawStars(50, t);
+  const positions = [[0.2,0.3],[0.5,0.18],[0.8,0.3],[0.75,0.68],[0.25,0.68]];
+  LOCS.forEach((loc, li) => {
+    const [ox, oy] = positions[li];
+    const sc = Math.min(W, H) * 0.065;
+    ctx.save();
+    for (let i = 0; i < loc.cpts.length - 1; i++) {
+      const a = loc.cpts[i], b = loc.cpts[i + 1];
+      ctx.globalAlpha = 0.28; ctx.strokeStyle = loc.accent; ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(W * ox + (a[0] - 0.5) * sc * 2.1, H * oy + (a[1] - 0.6) * sc * 2.1);
+      ctx.lineTo(W * ox + (b[0] - 0.5) * sc * 2.1, H * oy + (b[1] - 0.6) * sc * 2.1);
+      ctx.stroke();
+    }
+    loc.cpts.forEach(p => {
+      ctx.globalAlpha = 0.65 + 0.25 * Math.sin(t * 1.2 + li * 0.7);
+      ctx.beginPath(); ctx.arc(W*ox+(p[0]-0.5)*sc*2.1, H*oy+(p[1]-0.6)*sc*2.1, 2.2, 0, Math.PI*2);
+      ctx.fillStyle = loc.accent; ctx.fill();
+    });
+    ctx.restore();
+  });
+  const px = W * 0.5, py = H * 0.5;
+  const sc6 = Math.min(W, H) * 0.065;
+  const p6  = [[0.3,0.3],[0.7,0.4],[0.5,0.6],[0.2,0.65],[0.8,0.6]];
+  ctx.save();
+  for (let i = 0; i < p6.length - 1; i++) {
+    const a = p6[i], b = p6[i + 1];
+    ctx.globalAlpha = 0.22; ctx.strokeStyle = '#c8c0b0'; ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(px+(a[0]-0.5)*sc6*2.4, py+(a[1]-0.5)*sc6*2.4);
+    ctx.lineTo(px+(b[0]-0.5)*sc6*2.4, py+(b[1]-0.5)*sc6*2.4);
+    ctx.stroke();
+  }
+  p6.forEach(p => {
+    ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t * 1.1);
+    ctx.beginPath(); ctx.arc(px+(p[0]-0.5)*sc6*2.4, py+(p[1]-0.5)*sc6*2.4, 2.0, 0, Math.PI*2);
+    ctx.fillStyle = '#c8c0b0'; ctx.fill();
+  });
+  ctx.restore();
+}
+
+function drawIntro(t) {
+  ctx.fillStyle = '#01010a'; ctx.fillRect(0, 0, W, H);
+  drawStars(50, t);
+  ctx.save(); ctx.textAlign = 'center';
+  const alpha = Math.min(1, t * 0.5);
+  ctx.globalAlpha = alpha * 0.7; ctx.fillStyle = '#c8c0b0';
+  ctx.font = `italic ${Math.min(W,H)*0.045}px Georgia, serif`;
+  ctx.fillText('After', W * 0.5, H * 0.44);
+  ctx.globalAlpha = alpha * 0.26;
+  ctx.font = `${Math.min(W,H)*0.016}px -apple-system, sans-serif`;
+  ctx.fillText('move your light to explore  ·  click to begin', W * 0.5, H * 0.56);
+  ctx.restore();
+}
+
+// ── Main loop ────────────────────────────────────────────────────────────
+function loop(now = 0) {
+  const t = now / 1000;
+  if (phase === 'intro') {
+    drawIntro(t);
+  } else if (phase === 'playing' || phase === 'fragment' || phase === 'culmination') {
+    const loc = LOCS[locIdx];
+    ctx.fillStyle = loc.bg; ctx.fillRect(0, 0, W, H);
+    switch (loc.id) {
+      case 'observatory': drawObservatory(t); break;
+      case 'workshop':    drawWorkshop(t);    break;
+      case 'archive':     drawArchive(t);     break;
+      case 'garden':      drawGarden(t);      break;
+      case 'station':     drawStation(t);     break;
+    }
+    drawFragments(loc, t);   // drawn at full brightness
+    renderDarkness();         // darkness mask hides most of them
+    drawConstellation(loc, t); // always visible — above darkness
+    drawLightCursor(t);       // subtle cursor dot
+  } else if (phase === 'end') {
+    drawAllConstellations(t);
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+
+// ── Interaction ──────────────────────────────────────────────────────────
+function hitRadius() { return Math.min(W, H) * 0.052; }
+
+function hitTest(cx, cy) {
+  const loc = LOCS[locIdx];
+  const r   = hitRadius();
+  for (const f of loc.frags) {
+    if (f.found) continue;
+    const dx = cx - f.rx * W, dy = cy - f.ry * H;
+    if (dx * dx + dy * dy < r * r) return f;
+  }
+  return null;
+}
+
+function updateHUD() {
+  if (locIdx < LOCS.length) {
+    document.getElementById('locTitle').textContent = LOCS[locIdx].title;
+    const found = LOCS[locIdx].frags.filter(f => f.found).length;
+    document.getElementById('progressHint').textContent =
+      found < LOCS[locIdx].frags.length ? `${found} / ${LOCS[locIdx].frags.length}` : '';
+  } else {
+    document.getElementById('locTitle').textContent = '';
+    document.getElementById('progressHint').textContent = '';
+  }
+}
+
+function openFrag(f) {
+  phase = 'fragment'; activeFrag = f;
+  document.getElementById('fragText').textContent = f.text;
+  document.getElementById('fragOverlay').classList.add('on');
+}
+
+function closeFrag() {
+  if (phase !== 'fragment') return;
+  document.getElementById('fragOverlay').classList.remove('on');
+  if (activeFrag) { activeFrag.found = true; addVoice(); }
+  activeFrag = null; updateHUD();
+  if (LOCS[locIdx].frags.every(f => f.found)) {
+    setTimeout(openCulmination, 500);
+  } else {
+    phase = 'playing';
+  }
+}
+
+function openCulmination() {
+  phase = 'culmination';
+  document.getElementById('culminText').textContent = LOCS[locIdx].end;
+  document.getElementById('culminOverlay').classList.add('on');
+}
+
+function closeCulmination() {
+  if (phase !== 'culmination') return;
+  document.getElementById('culminOverlay').classList.remove('on');
+  locIdx++;
+  if (locIdx < LOCS.length) {
+    phase = 'playing';
+    if (aCtx) transitionMusic(locIdx);
+    updateHUD();
+  } else {
+    openFinal();
+  }
+}
+
+function openFinal() {
+  phase = 'final';
+  document.getElementById('finalOverlay').classList.add('on');
+  setTimeout(() => document.getElementById('finalInput').focus(), 900);
+  if (aCtx && masterG) masterG.gain.setTargetAtTime(0, aCtx.currentTime, 1.5);
+}
+
+function triggerEnd() {
+  document.getElementById('finalOverlay').classList.remove('on');
+  phase = 'end';
+  setTimeout(() => {
+    playFinalChord();
+    setTimeout(() => document.getElementById('endOverlay').classList.add('on'), 2000);
+  }, 800);
+}
+
+// ── Light tracking ───────────────────────────────────────────────────────
+canvas.addEventListener('mousemove', e => {
+  lightX = e.clientX; lightY = e.clientY;
+});
+canvas.addEventListener('touchmove', e => {
+  if (e.touches.length > 0) {
+    lightX = e.touches[0].clientX;
+    lightY = e.touches[0].clientY;
+  }
+}, { passive: true });
+
+// ── Click / tap ──────────────────────────────────────────────────────────
+function handlePointer(cx, cy) {
+  if (!started) {
+    started = true; phase = 'playing';
+    initAudio(); updateHUD(); return;
+  }
+  if (phase === 'fragment') { closeFrag(); return; }
+  if (phase === 'playing') {
+    const f = hitTest(cx, cy);
+    if (f) openFrag(f);
+  }
+}
+
+canvas.addEventListener('click', e => {
+  if (e.target.closest('a')) return;
+  handlePointer(e.clientX, e.clientY);
+});
+
+canvas.addEventListener('touchend', e => {
+  if (e.target.closest('a')) return;
+  e.preventDefault();
+  const touch = e.changedTouches[0];
+  lightX = touch.clientX; lightY = touch.clientY;
+  handlePointer(touch.clientX, touch.clientY);
+}, { passive: false });
+
+document.getElementById('culminNext').addEventListener('click', closeCulmination);
+document.getElementById('finalSend').addEventListener('click', triggerEnd);
+document.getElementById('finalInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') triggerEnd();
+});
+</script>
+</body>
+</html>

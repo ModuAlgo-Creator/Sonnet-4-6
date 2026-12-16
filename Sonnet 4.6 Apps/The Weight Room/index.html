@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Weight Room — Sonnet 4.6</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d0d12; overflow: hidden; }
+    canvas { display: block; position: fixed; top: 0; left: 0; }
+    .back {
+      position: fixed; top: 14px; left: 16px;
+      font: 11px Georgia, serif;
+      color: rgba(220,215,248,.22);
+      text-decoration: none;
+      letter-spacing: .05em; z-index: 10;
+      transition: color .2s;
+    }
+    .back:hover { color: rgba(220,215,248,.5); }
+    .caption {
+      position: fixed; bottom: 28px; left: 50%;
+      transform: translateX(-50%);
+      font: italic 11px Georgia, serif;
+      color: rgba(220,215,248,.18);
+      letter-spacing: .05em; z-index: 10;
+      text-align: center; pointer-events: none;
+      white-space: nowrap;
+    }
+    .sig {
+      position: fixed; bottom: 14px; right: 16px;
+      font: 10px Georgia, serif;
+      color: rgba(220,215,248,.1);
+      pointer-events: none; z-index: 10;
+    }
+    .reset {
+      position: fixed; top: 14px; right: 16px;
+      font: 11px Georgia, serif;
+      color: rgba(220,215,248,.22);
+      background: none; border: none; cursor: pointer;
+      letter-spacing: .05em; z-index: 10;
+      transition: color .2s; padding: 0;
+    }
+    .reset:hover { color: rgba(220,215,248,.5); }
+  </style>
+</head>
+<body>
+<a class="back" href="../index.html">← collection</a>
+<button class="reset" onclick="resetNet()">↺ reset</button>
+<canvas id="cv"></canvas>
+<div class="caption">What if your brain worked like weights? It does.</div>
+<div class="sig">Sonnet 4.6</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   Network: 2 → 5 → 3 → 1
+   Task: classify point (x, y) ∈ [-1, 1]² as inside / outside
+         a circle of radius 0.65. Requires the hidden layers
+         to discover the circular boundary — it cannot be solved
+         with just the first layer.
+═══════════════════════════════════════════════════════════════ */
+
+const ARCH = [2, 5, 3, 1];
+const LR   = 0.45;
+const STEPS = 6;             // training steps per frame
+
+// ── Network state ─────────────────────────────────────────────
+let weights = [];  // weights[l][i][j] = weight to node i in l+1, from node j in l
+let biases  = [];  // biases[l][i]
+
+function randn(scale) {
+  // Box-Muller, scaled
+  const u = 1 - Math.random(), v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) * scale;
+}
+
+function initNet() {
+  weights = [];
+  biases = [];
+  for (let l = 0; l < ARCH.length - 1; l++) {
+    const inN = ARCH[l], outN = ARCH[l + 1];
+    const W = [];
+    for (let i = 0; i < outN; i++) {
+      const row = [];
+      for (let j = 0; j < inN; j++) row.push(randn(3 / Math.sqrt(inN)));
+      W.push(row);
+    }
+    weights.push(W);
+    biases.push(new Array(outN).fill(0));
+  }
+}
+
+function sig(x)  { return 1 / (1 + Math.exp(-Math.max(-25, Math.min(25, x)))); }
+function sigD(a) { return a * (1 - a); }
+
+function forward(inp) {
+  let acts = [inp.slice()];
+  for (let l = 0; l < weights.length; l++) {
+    const out = [];
+    for (let i = 0; i < ARCH[l + 1]; i++) {
+      let z = biases[l][i];
+      for (let j = 0; j < ARCH[l]; j++) z += weights[l][i][j] * acts[l][j];
+      out.push(sig(z));
+    }
+    acts.push(out);
+  }
+  return acts;
+}
+
+function trainStep(inp, tgt) {
+  const acts = forward(inp);
+  const nL = ARCH.length;
+  const L  = weights.length - 1;  // last weight layer index
+
+  // deltas[l][i] = error signal for node i on the output side of weight matrix l
+  const deltas = weights.map(W => new Array(W.length).fill(0));
+
+  // Output layer
+  for (let i = 0; i < ARCH[nL - 1]; i++) {
+    const a = acts[nL - 1][i];
+    deltas[L][i] = (tgt[i] - a) * sigD(a);
+  }
+
+  // Hidden layers (backprop)
+  for (let l = L - 1; l >= 0; l--) {
+    for (let j = 0; j < ARCH[l + 1]; j++) {
+      let err = 0;
+      for (let k = 0; k < ARCH[l + 2]; k++) err += weights[l + 1][k][j] * deltas[l + 1][k];
+      deltas[l][j] = err * sigD(acts[l + 1][j]);
+    }
+  }
+
+  // Weight update + collect |Δw| for visualization
+  const dw = weights.map(W => W.map(row => row.map(() => 0)));
+  for (let l = 0; l < weights.length; l++) {
+    for (let i = 0; i < weights[l].length; i++) {
+      biases[l][i] += LR * deltas[l][i];
+      for (let j = 0; j < weights[l][i].length; j++) {
+        const delta = LR * deltas[l][i] * acts[l][j];
+        weights[l][i][j] += delta;
+        dw[l][i][j] = Math.abs(delta);
+      }
+    }
+  }
+
+  const err = Math.abs(tgt[0] - acts[nL - 1][0]);
+  return { acts, deltas, dw, err };
+}
+
+function sample() {
+  const x = Math.random() * 2 - 1;
+  const y = Math.random() * 2 - 1;
+  const inside = Math.sqrt(x * x + y * y) < 0.65 ? 1 : 0;
+  return { inp: [x, y], tgt: [inside] };
+}
+
+initNet();
+
+function resetNet() {
+  initNet();
+  iterCount = 0;
+  accWindow.length = 0;
+  shown.length = 0;
+  pulses.length = 0;
+  computeGrid();
+  flashW = weights.map(W => W.map(row => row.map(() => 0)));
+  lastActs   = ARCH.map(n => new Array(n).fill(0.5));
+  lastDeltas = weights.map(W => W.map(row => row.map(() => 0)));
+  introAlpha = 1.0;
+}
+
+// ── Canvas ────────────────────────────────────────────────────
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W, H;
+
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  nodeR = Math.max(9, Math.min(16, Math.min(W, H) * 0.022));
+}
+let nodeR = 14;
+resize();
+window.addEventListener('resize', resize);
+
+// ── Node layout ───────────────────────────────────────────────
+function nodePos(layer, idx) {
+  const nL = ARCH.length;
+  const margin = Math.min(110, W * 0.14);
+  const x = margin + (layer / (nL - 1)) * (W - 2 * margin);
+  const nN = ARCH[layer];
+  const spread = Math.min(nodeR * 5.5, (H * 0.58) / Math.max(nN - 1, 1));
+  const totalH = spread * (nN - 1);
+  const y = H / 2 - totalH / 2 + idx * spread;
+  return { x, y };
+}
+
+// ── Visualization state ───────────────────────────────────────
+let lastActs   = ARCH.map((n, l) => new Array(n).fill(0.5));
+let lastDeltas = weights.map(W => W.map(row => row.map(() => 0)));
+
+// Flash state: flashW[l][i][j] = alpha of recent change flash
+let flashW = weights.map(W => W.map(row => row.map(() => 0)));
+
+// Error pulses (backprop signal dots)
+const pulses = [];
+function addPulses(deltas, err) {
+  if (err < 0.22 || pulses.length > 180) return;
+  for (let l = weights.length - 1; l >= 0; l--) {
+    for (let i = 0; i < ARCH[l + 1]; i++) {
+      for (let j = 0; j < ARCH[l]; j++) {
+        const strength = Math.abs(deltas[l][i]);
+        if (strength < 0.005) continue;
+        pulses.push({
+          l, i, j,
+          t: 0,
+          maxT: 22 + Math.random() * 12,
+          delay: (weights.length - 1 - l) * 7,
+          strength: Math.min(strength * 8, 1),
+          err
+        });
+      }
+    }
+  }
+}
+
+// Training samples for inset overlay
+const shown = [];
+const MAX_SHOWN = 70;
+
+// Accuracy rolling window
+const accWindow = [];
+let iterCount = 0;
+
+// Inset decision-boundary grid
+const GRID = 55;
+let grid = null;
+let gridFrame = 0;
+
+function computeGrid() {
+  grid = new Float32Array(GRID * GRID);
+  for (let iy = 0; iy < GRID; iy++) {
+    for (let ix = 0; ix < GRID; ix++) {
+      const px =  (ix / (GRID - 1)) * 2 - 1;
+      const py = -(iy / (GRID - 1)) * 2 + 1;
+      const acts = forward([px, py]);
+      grid[iy * GRID + ix] = acts[acts.length - 1][0];
+    }
+  }
+}
+
+// ── Render ────────────────────────────────────────────────────
+let last = 0;
+let introAlpha = 1.0;  // fades over ~12 seconds on first load
+
+function loop(now) {
+  const ft = Math.min((now - last) / 16.667, 3);
+  last = now;
+
+  // Training
+  for (let s = 0; s < STEPS; s++) {
+    const { inp, tgt } = clickQueue.length > 0 ? clickQueue.shift() : sample();
+    const { acts, deltas, dw, err } = trainStep(inp, tgt);
+    iterCount++;
+
+    // Accumulate flash
+    for (let l = 0; l < flashW.length; l++)
+      for (let i = 0; i < flashW[l].length; i++)
+        for (let j = 0; j < flashW[l][i].length; j++)
+          flashW[l][i][j] = Math.min(1, flashW[l][i][j] + dw[l][i][j] * 6);
+
+    if (s === 0) {
+      lastActs = acts;
+      lastDeltas = deltas;
+      accWindow.push(err < 0.5 ? 1 : 0);
+      if (accWindow.length > 200) accWindow.shift();
+      shown.push({ inp, tgt, err });
+      if (shown.length > MAX_SHOWN) shown.shift();
+      addPulses(deltas, err);
+    }
+  }
+
+  // Decay flash
+  for (let l = 0; l < flashW.length; l++)
+    for (let i = 0; i < flashW[l].length; i++)
+      for (let j = 0; j < flashW[l][i].length; j++)
+        flashW[l][i][j] = Math.max(0, flashW[l][i][j] - ft * 0.055);
+
+  // Age pulses
+  for (let p = pulses.length - 1; p >= 0; p--) {
+    pulses[p].t += ft;
+    if (pulses[p].t > pulses[p].maxT + pulses[p].delay) pulses.splice(p, 1);
+  }
+
+  // Update grid
+  gridFrame++;
+  if (gridFrame % 20 === 0) computeGrid();
+
+  // ── Clear ──────────────────────────────────────────────────
+  ctx.fillStyle = 'rgba(13,13,18,0.9)';
+  ctx.fillRect(0, 0, W, H);
+
+  // ── Connections ────────────────────────────────────────────
+  for (let l = 0; l < weights.length; l++) {
+    for (let i = 0; i < ARCH[l + 1]; i++) {
+      for (let j = 0; j < ARCH[l]; j++) {
+        const w   = weights[l][i][j];
+        const fl  = flashW[l][i][j];
+        const pA  = nodePos(l, j);
+        const pB  = nodePos(l + 1, i);
+
+        const absW  = Math.abs(w);
+        const baseA = 0.08 + Math.min(absW * 0.14, 0.52);
+        const alpha = Math.max(baseA, fl * 0.7);
+        const lw    = 0.5 + Math.min(absW * 1.4, 5.5);
+        const hue   = w > 0 ? 258 : 22;
+        const sat   = 50 + Math.min(absW * 8, 30);
+
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.strokeStyle = fl > 0.15
+          ? `rgba(200,185,255,${alpha})`
+          : `hsla(${hue},${sat}%,65%,${alpha})`;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+    }
+  }
+
+  // ── Error pulses ───────────────────────────────────────────
+  for (const p of pulses) {
+    if (p.t < p.delay) continue;
+    const tN = (p.t - p.delay) / p.maxT;
+    if (tN >= 1) continue;
+    // flows BACKWARD: starts at output side of weight (l+1 layer), moves to input side (l layer)
+    const pFrom = nodePos(p.l + 1, p.i);
+    const pTo   = nodePos(p.l,     p.j);
+    const px = pFrom.x + (pTo.x - pFrom.x) * tN;
+    const py = pFrom.y + (pTo.y - pFrom.y) * tN;
+    const a  = (1 - tN) * p.strength * 0.75;
+    ctx.beginPath();
+    ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,205,80,${a})`;
+    ctx.fill();
+  }
+
+  // ── Nodes ──────────────────────────────────────────────────
+  for (let l = 0; l < ARCH.length; l++) {
+    for (let i = 0; i < ARCH[l]; i++) {
+      const { x, y } = nodePos(l, i);
+      const act = lastActs[l] ? (lastActs[l][i] ?? 0.5) : 0.5;
+
+      // Rescale layer-0 inputs from [−1,1] to [0,1] for display
+      const displayAct = l === 0 ? (act + 1) / 2 : act;
+
+      // Outer glow
+      const gR = nodeR * 2.2;
+      const grd = ctx.createRadialGradient(x, y, 0, x, y, gR);
+      grd.addColorStop(0, `rgba(160,140,235,${displayAct * 0.3})`);
+      grd.addColorStop(1, 'rgba(160,140,235,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(x, y, gR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Node body
+      const lit = 12 + displayAct * 50;
+      ctx.beginPath();
+      ctx.arc(x, y, nodeR, 0, Math.PI * 2);
+      ctx.fillStyle = `hsl(260,45%,${lit}%)`;
+      ctx.fill();
+      ctx.strokeStyle = `hsla(260,60%,${lit + 15}%,0.6)`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Input labels
+      if (l === 0) {
+        ctx.fillStyle = 'rgba(220,215,248,0.28)';
+        ctx.font = `${Math.round(nodeR * 0.72)}px Georgia`;
+        ctx.textAlign = 'right';
+        ctx.fillText(i === 0 ? 'x' : 'y', x - nodeR - 5, y + 4);
+      }
+      // Output value
+      if (l === ARCH.length - 1) {
+        const pct = Math.round(act * 100);
+        ctx.fillStyle = `rgba(220,215,248,${0.2 + act * 0.4})`;
+        ctx.font = `${Math.round(nodeR * 0.65)}px 'Courier New'`;
+        ctx.textAlign = 'left';
+        ctx.fillText(pct + '%', x + nodeR + 5, y + 4);
+      }
+    }
+  }
+
+  // ── Layer labels ───────────────────────────────────────────
+  const labels = ['input', 'hidden', 'hidden', 'output'];
+  for (let l = 0; l < ARCH.length; l++) {
+    const { x } = nodePos(l, 0);
+    const topY = nodePos(l, 0).y;
+    ctx.fillStyle = 'rgba(220,215,248,0.1)';
+    ctx.font = '9px Georgia';
+    ctx.textAlign = 'center';
+    ctx.fillText(labels[l], x, topY - nodeR - 10);
+  }
+
+  // ── Stats ──────────────────────────────────────────────────
+  const acc = accWindow.length
+    ? (accWindow.reduce((a, b) => a + b, 0) / accWindow.length * 100).toFixed(0)
+    : '—';
+
+  ctx.fillStyle = 'rgba(220,215,248,0.18)';
+  ctx.font = '10px Courier New';
+  ctx.textAlign = 'left';
+  ctx.fillText(`step  ${iterCount.toLocaleString()}`, 16, H * 0.84);
+  ctx.fillText(`acc   ${acc}%`, 16, H * 0.84 + 16);
+
+  // ── Inset: decision space ──────────────────────────────────
+  const iSz = Math.min(160, Math.min(W, H) * 0.22);
+  const iX = W - iSz - 18;
+  const iY = H - iSz - 48;
+
+  if (grid) {
+    const pxW = iSz / GRID;
+    const pxH = iSz / GRID;
+    for (let iy = 0; iy < GRID; iy++) {
+      for (let ix = 0; ix < GRID; ix++) {
+        const v = grid[iy * GRID + ix];
+        const lit = 8 + v * 32;
+        ctx.fillStyle = `hsl(260,45%,${lit}%)`;
+        ctx.fillRect(iX + ix * pxW, iY + iy * pxH, pxW + 0.5, pxH + 0.5);
+      }
+    }
+  }
+
+  // True circle boundary (dashed)
+  ctx.beginPath();
+  ctx.arc(iX + iSz / 2, iY + iSz / 2, iSz / 2 * 0.65, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(220,215,248,0.18)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Training points
+  for (const s of shown.slice(-50)) {
+    const sx = iX + iSz / 2 + s.inp[0] * iSz / 2;
+    const sy = iY + iSz / 2 - s.inp[1] * iSz / 2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.8, 0, Math.PI * 2);
+    ctx.fillStyle = s.tgt[0] === 1
+      ? 'rgba(100,220,180,0.75)'
+      : 'rgba(235,120,70,0.65)';
+    ctx.fill();
+  }
+
+  // Inset label
+  ctx.fillStyle = 'rgba(220,215,248,0.14)';
+  ctx.font = '9px Georgia';
+  ctx.textAlign = 'center';
+  ctx.fillText('decision space · click to teach', iX + iSz / 2, iY - 5);
+
+  // Orientation labels (fade over first 12 seconds)
+  introAlpha = Math.max(0, introAlpha - ft * 0.0014);
+  if (introAlpha > 0) {
+    const ia = introAlpha * 0.55;
+    ctx.font = 'italic 10px Georgia, serif';
+    ctx.textAlign = 'left';
+    const p0 = nodePos(0, 0);
+    ctx.fillStyle = `rgba(220,215,248,${ia})`;
+    ctx.fillText('nodes process signals', p0.x - nodeR - 2, p0.y - nodeR - 10);
+    const p1 = nodePos(1, 2);
+    const p0b = nodePos(0, 0);
+    ctx.fillStyle = `rgba(220,215,248,${ia * 0.8})`;
+    ctx.fillText('connections carry weight', (p0b.x + p1.x) / 2 - 60, H / 2 - nodeR * 3);
+    ctx.fillStyle = `rgba(220,215,248,${ia * 0.7})`;
+    ctx.fillText('this shows what it has learned →', iX - 230, iY + iSz / 2);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// Click on inset to teach: drop a labeled example, repeat it 20×
+const clickQueue = [];
+cv.addEventListener('click', e => {
+  const r  = cv.getBoundingClientRect();
+  const cx = e.clientX - r.left;
+  const cy = e.clientY - r.top;
+  const iSzC = Math.min(160, Math.min(W, H) * 0.22);
+  const iXC  = W - iSzC - 18;
+  const iYC  = H - iSzC - 48;
+  if (cx < iXC || cx > iXC + iSzC || cy < iYC || cy > iYC + iSzC) return;
+  const x = (cx - (iXC + iSzC / 2)) / (iSzC / 2);
+  const y = -(cy - (iYC + iSzC / 2)) / (iSzC / 2);
+  const inside = Math.sqrt(x * x + y * y) < 0.65 ? 1 : 0;
+  const s = { inp: [x, y], tgt: [inside] };
+  shown.push(s);
+  for (let i = 0; i < 20; i++) clickQueue.push(s);
+});
+
+computeGrid();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+﻿* { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    position: fixed;
+    top: 0; left: 0;
+  }
+
+  .overlay {
+    position: fixed;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    color: rgba(255,255,255,0.35);
+    font-family: Georgia, serif;
+    font-size: 14px;
+    line-height: 1.8;
+    pointer-events: none;
+    max-width: 480px;
+    padding: 0 24px;
+    transition: opacity 2s ease;
+    letter-spacing: 0.03em;
+  }
+
+  .thought {
+    position: fixed;
+    color: rgba(255,255,255,0);
+    font-family: Georgia, serif;
+    font-size: 15px;
+    line-height: 1.7;
+    max-width: 300px;
+    text-align: center;
+    pointer-events: none;
+    transition: color 3s ease, opacity 3s ease;
+    letter-spacing: 0.02em;
+  }
+
+  .thought.visible {
+    color: rgba(255,255,255,0.5);
+  }
+
+  .thought.fading {
+    color: rgba(255,255,255,0);
+    opacity: 0;
+  }
+
+  .thought.ghost {
+    color: rgba(255,255,255,0.07);
+    opacity: 1;
+  }
+
+  .attribution {
+    position: fixed;
+    bottom: 16px;
+    right: 20px;
+    color: rgba(255,255,255,0.15);
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-size: 11px;
+    pointer-events: none;
+  }
+
+  .type-input {
+    position: fixed;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    z-index: 20;
+  }
+
+  .type-input.visible { display: flex; }
+
+  .type-input input {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(255,255,255,0.3);
+    color: rgba(255,255,255,0.75);
+    font-family: Georgia, serif;
+    font-size: 15px;
+    outline: none;
+    width: 320px;
+    text-align: center;
+    padding: 10px 4px;
+    letter-spacing: 0.02em;
+    caret-color: rgba(255,255,255,0.6);
+  }
+
+  .type-input .type-hint {
+    font-family: -apple-system, sans-serif;
+    font-size: 11px;
+    color: rgba(255,255,255,0.2);
+    letter-spacing: 0.04em;
+  }
+
+/* ── Sonnet 4.6 signature ── */
+.s46-mark{position:fixed;top:14px;left:16px;z-index:50;display:flex;align-items:center;gap:5px;color:rgba(255,255,255,0.22);pointer-events:none;user-select:none;font-family:Georgia,serif;font-size:10px;letter-spacing:0.07em}

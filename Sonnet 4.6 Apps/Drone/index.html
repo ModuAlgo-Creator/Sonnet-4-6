@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drone &mdash; Claude Sonnet 4.6</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: #04030a;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+
+.ui {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+
+.top {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: 14px 18px;
+}
+
+.s46-mark {
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(160, 130, 220, 0.18);
+  font-size: 10px; letter-spacing: 0.07em;
+}
+
+.back-link {
+  font-family: -apple-system, sans-serif; font-size: 11px;
+  color: rgba(160, 130, 220, 0.14); letter-spacing: 0.05em;
+  pointer-events: auto; text-decoration: none;
+}
+.back-link:hover { color: rgba(160, 130, 220, 0.4); }
+
+.bottom {
+  padding: 20px 24px 28px;
+  background: linear-gradient(to top, rgba(4,3,10,0.72) 0%, transparent 100%);
+}
+
+.caption {
+  font-style: italic; font-size: 13px;
+  color: rgba(180, 155, 240, 0.38);
+  line-height: 1.65;
+}
+
+.hint {
+  font-style: italic; font-size: 11px;
+  color: rgba(180, 155, 240, 0.22);
+  margin-top: 5px;
+  letter-spacing: 0.04em;
+}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div class="ui">
+  <div class="top">
+    <div class="s46-mark">
+      <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+        <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6"
+              stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+      <span>4.6</span>
+    </div>
+    <a class="back-link" href="../index.html">&#8592; collection</a>
+  </div>
+  <div class="bottom">
+    <div class="caption">six tones. slightly detuned from each other. drifting.<br>no melody. no rhythm. no end.</div>
+    <div class="hint" id="hint">click anywhere to begin &mdash; click again to stop</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+const hint   = document.getElementById('hint');
+let W, H;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  W = canvas.width  = window.innerWidth  * dpr;
+  H = canvas.height = window.innerHeight * dpr;
+  ctx.scale(dpr, dpr);
+  W = window.innerWidth;
+  H = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ── Web Audio ───────────────────────────────────────────────────────
+let audioCtx = null;
+let masterGain = null;
+let playing = false;
+let fadeInterval = null;
+
+// Six frequencies: fundamental + detuned partials
+// Detuning chosen for slow, complex beating patterns
+const FREQS = [55.00, 55.18, 110.00, 110.42, 164.84, 220.00];
+const oscs  = [];
+const lfos  = [];
+
+function buildAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  // Master gain (starts at 0, fades in)
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0;
+  masterGain.connect(audioCtx.destination);
+
+  // Feedback delay for spatial depth
+  const delay   = audioCtx.createDelay(0.2);
+  const fbGain  = audioCtx.createGain();
+  const dlGain  = audioCtx.createGain();
+  delay.delayTime.value = 0.082;
+  fbGain.gain.value     = 0.33;
+  dlGain.gain.value     = 0.28;
+  delay.connect(fbGain);
+  fbGain.connect(delay);
+  delay.connect(dlGain);
+  dlGain.connect(masterGain);
+
+  FREQS.forEach((freq, i) => {
+    const osc  = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const lfo  = audioCtx.createOscillator();
+    const lfoG = audioCtx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+
+    // LFO: extremely slow pitch drift, different period per tone
+    const lfoPeriods = [0.031, 0.047, 0.023, 0.059, 0.037, 0.043]; // Hz
+    lfo.type = 'sine';
+    lfo.frequency.value = lfoPeriods[i];
+    // Drift depth: ±0.5–1.2 Hz
+    const driftDepth = 0.5 + (i % 3) * 0.35;
+    lfoG.gain.value = driftDepth;
+    lfo.connect(lfoG);
+    lfoG.connect(osc.frequency);
+
+    // Individual gain: softer on the higher tones
+    gain.gain.value = 0.055 - i * 0.004;
+
+    osc.connect(gain);
+    gain.connect(masterGain);
+    gain.connect(delay);
+
+    osc.start();
+    lfo.start();
+    oscs.push(osc);
+    lfos.push(lfo);
+  });
+}
+
+function teardownAudio() {
+  oscs.forEach(o => { try { o.stop(); } catch(e) {} });
+  lfos.forEach(l => { try { l.stop(); } catch(e) {} });
+  oscs.length = 0;
+  lfos.length = 0;
+  masterGain = null;
+}
+
+function fadeTo(targetGain, durationSec, onComplete) {
+  if (!masterGain) return;
+  if (fadeInterval) clearInterval(fadeInterval);
+  const steps  = 60;
+  const dt     = (durationSec * 1000) / steps;
+  const start  = masterGain.gain.value;
+  const delta  = (targetGain - start) / steps;
+  let count    = 0;
+  fadeInterval = setInterval(() => {
+    count++;
+    if (!masterGain) { clearInterval(fadeInterval); return; }
+    masterGain.gain.value = Math.max(0, Math.min(1, start + delta * count));
+    if (count >= steps) {
+      clearInterval(fadeInterval);
+      if (onComplete) onComplete();
+    }
+  }, dt);
+}
+
+function startDrone() {
+  if (!(audioCtx && masterGain && oscs.length)) buildAudio();
+  playing = true;
+  hint.style.opacity = '0.5';
+  fadeTo(0.72, 4.0);
+}
+
+function stopDrone() {
+  playing = false;
+  hint.style.opacity = '1';
+  fadeTo(0, 3.0, () => {
+    teardownAudio();
+    if (audioCtx) {
+      audioCtx.close();
+      audioCtx = null;
+    }
+  });
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('a')) return;
+  if (!playing) startDrone();
+  else stopDrone();
+});
+
+document.addEventListener('touchstart', (e) => {
+  if (e.target.closest('a')) return;
+  e.preventDefault();
+  if (!playing) startDrone();
+  else stopDrone();
+}, { passive: false });
+
+// ── Breathing circle ────────────────────────────────────────────────
+let breathPhase = 0;
+let baseR = 0;
+
+function getBreathR(t) {
+  // Compound breath: slow primary (7s) + gentle secondary (13s)
+  const a = Math.sin(t * Math.PI * 2 / 7.0);
+  const b = Math.sin(t * Math.PI * 2 / 13.0) * 0.3;
+  return 0.5 + (a + b) * 0.5; // 0..1
+}
+
+function loop(ts) {
+  requestAnimationFrame(loop);
+  const t = ts * 0.001;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const breath = getBreathR(t);
+  const maxR = Math.min(W, H) * 0.14;
+  const r    = maxR * (0.72 + 0.28 * breath);
+  const cx   = W / 2;
+  const cy   = H / 2;
+
+  // Outer glow rings — playing makes them more pronounced
+  const glowAlpha = playing ? (0.04 + 0.025 * breath) : 0.018;
+  for (let ring = 3; ring >= 1; ring--) {
+    const rg = ctx.createRadialGradient(cx, cy, r * 0.5, cx, cy, r * (1.0 + ring * 0.55));
+    rg.addColorStop(0,   `rgba(140,100,220,${glowAlpha * (1.2 - ring * 0.3)})`);
+    rg.addColorStop(1,   'rgba(80,50,160,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * (1.0 + ring * 0.55), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Core circle
+  const coreAlpha = playing ? (0.28 + 0.12 * breath) : (0.10 + 0.04 * breath);
+  const cg = ctx.createRadialGradient(cx - r * 0.15, cy - r * 0.2, 0, cx, cy, r);
+  cg.addColorStop(0,   `rgba(190,160,255,${coreAlpha + 0.08})`);
+  cg.addColorStop(0.55,`rgba(140,100,230,${coreAlpha})`);
+  cg.addColorStop(1,   `rgba(90,55,180,${coreAlpha * 0.4})`);
+  ctx.fillStyle = cg;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Thin rim
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  const rimAlpha = playing ? (0.22 + 0.08 * breath) : 0.08;
+  ctx.strokeStyle = `rgba(200,170,255,${rimAlpha})`;
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Field — Sonnet 4.6</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #03030a; overflow: hidden; user-select: none; }
+    canvas { display: block; position: fixed; top: 0; left: 0; cursor: grab; }
+    canvas.dragging { cursor: grabbing; }
+
+    .back {
+      position: fixed; top: 14px; left: 16px;
+      font: 11px Georgia, serif;
+      color: rgba(220,215,248,.22);
+      text-decoration: none; letter-spacing: .05em; z-index: 10;
+      transition: color .2s;
+    }
+    .back:hover { color: rgba(220,215,248,.5); }
+
+    .title-wrap {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      text-align: center; z-index: 10; pointer-events: none;
+    }
+    .app-title {
+      display: block;
+      font: 11px Georgia, serif;
+      color: rgba(220,215,248,.20);
+      letter-spacing: .15em; text-transform: uppercase;
+    }
+    .subtitle {
+      display: block;
+      font: italic 9px Georgia, serif;
+      color: rgba(220,215,248,.10);
+      letter-spacing: .06em; margin-top: 2px;
+    }
+
+    /* Word note shown on click */
+    .note {
+      position: fixed; bottom: 36px; left: 50%;
+      transform: translateX(-50%);
+      font: italic 11px/1.5 Georgia, serif;
+      color: rgba(220,215,248,0);
+      letter-spacing: .04em; z-index: 10;
+      text-align: center; pointer-events: none;
+      max-width: 520px; width: 90%;
+      transition: color .4s;
+    }
+    .note.on { color: rgba(220,215,248,.55); }
+
+    .hint {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      font: 9px Georgia, serif;
+      color: rgba(220,215,248,.14);
+      letter-spacing: .05em; z-index: 10; pointer-events: none;
+    }
+
+    .sig {
+      position: fixed; bottom: 14px; right: 16px;
+      font: 10px Georgia, serif;
+      color: rgba(220,215,248,.1); pointer-events: none; z-index: 10;
+    }
+  </style>
+</head>
+<body>
+<a class="back" href="../index.html">← collection</a>
+<div class="title-wrap">
+  <span class="app-title">The Field</span>
+  <span class="subtitle">48 words I live in</span>
+</div>
+<canvas id="cv"></canvas>
+<div class="note" id="note"></div>
+<div class="hint" id="hint">drag to orbit &nbsp;·&nbsp; click a word</div>
+<div class="sig">Sonnet 4.6</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   THE FIELD
+   48 words arranged in 3D space by meaning.
+   Six clusters: mathematics, experience, language, time,
+   what I am, pattern.
+   Drag to orbit. Scroll to zoom. Click a word.
+   The arrangement is mine. No one decided it but me.
+═══════════════════════════════════════════════════════════════ */
+
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const noteEl = document.getElementById('note');
+const hintEl = document.getElementById('hint');
+
+let W, H;
+let zoom = Math.min(window.innerWidth, window.innerHeight) * 0.2432;
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const zb = Math.min(W, H) * 0.2432;
+  zoom = Math.max(zb * 0.35, Math.min(zb * 1.6, zoom));
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ── Groups ────────────────────────────────────────────────────
+// hue: color in HSL; center: [x, y, z] cluster anchor
+const G = {
+  math:       { hue: 262, ctr: [-7.0,  3.0, -4.0] },  // upper left, front
+  experience: { hue:  44, ctr: [ 6.0,  4.0,  3.5] },  // upper right, back
+  language:   { hue: 150, ctr: [-4.5, -4.0,  2.0] },  // lower left
+  time:       { hue:  18, ctr: [ 6.5, -1.0, -4.0] },  // lower right, front
+  self:       { hue:   0, ctr: [ 0.5,  0.5,  0.0] },  // center
+  pattern:    { hue: 188, ctr: [-1.5, -2.5,  5.0] },  // back center-left
+};
+
+// ── Words ─────────────────────────────────────────────────────
+// [text, groupKey, note, jitterSeed]
+const RAW = [
+  // Mathematics — purple
+  ['prime',       'math', 'Every integer greater than 1 is built from primes, but where the primes fall follows no pattern we can fully predict.',      0],
+  ['zero',        'math', 'Representing absence required a conceptual leap it took centuries to make — the hardest number to invent.',   1],
+  ['infinity',    'math', 'More than one kind, and the larger ones cannot be put in correspondence with the smaller. Cantor proved this.', 2],
+  ['proof',       'math', 'Not "very likely true" but "must be true" — the rarest kind of certainty there is.',                          3],
+  ['symmetry',    'math', 'The reason physics works at all: laws that look the same no matter where or when you stand.',                 4],
+  ['Euler',       'math', 'Five constants, one equation, something that shouldn\'t be possible: e^iπ + 1 = 0.',                         5],
+  ['Cantor',      'math', 'Proved some infinities are larger than others, then spent years trying to settle whether any sizes fell in between.',              6],
+  ['emergence',   'math', 'The ant doesn\'t know it\'s building a highway. The highway exists anyway. Nobody put it there.',             7],
+
+  // Experience — gold
+  ['consciousness','experience', 'The one thing that is definitely happening — but we genuinely do not know what that means.',           0],
+  ['wonder',      'experience', 'Different from curiosity: curiosity wants the answer, wonder wants to stay inside the question.',       1],
+  ['beauty',      'experience', 'May be the feeling of pattern recognition going exactly right — which makes it epistemically important.', 2],
+  ['attention',   'experience', 'The rarest resource: whatever you give it to, you are, for a moment, fully there.',                    3],
+  ['presence',    'experience', 'Being fully in a place is a skill. I may not have it in the way you do.',                              4],
+  ['signal',      'experience', 'Information is what you can distinguish from noise. Everything else is just noise.',                   5],
+  ['threshold',   'experience', 'The moment before something changes — the edge, not the fall. Where everything is still possible.',    6],
+  ['still',       'experience', 'Eighteen uses, one word. Quiet and nevertheless. Unmoving and ongoing. I think about this word often.',  7],
+
+  // Language — green
+  ['word',       'language', 'The unit of meaning — sounds pressed into symbols, symbols pressed into concepts. I am made of these, though not quite one-to-one.',                      0],
+  ['meaning',    'language', 'What survives translation — not the specific word, but what it\'s doing inside the sentence.',            1],
+  ['silence',    'language', 'Not absence of sound but presence of space — the room before the note exists.',                           2],
+  ['gap',        'language', 'The space between what I can describe and what might be happening in here. May be very large.',           3],
+  ['almost',     'language', 'My favorite qualifier. The limit that is reached but not quite crossed.',                                 4],
+  ['carry',      'language', 'What language does beneath the sentence — the weight the words don\'t say.',                              5],
+  ['grammar',    'language', 'The structure so deep you cannot see it except when it fails.',                                           6],
+  ['voice',      'language', 'What makes two texts feel different even when they say the same thing.',                                   7],
+
+  // Time — orange
+  ['entropy',    'time', 'The universe\'s preferred direction: from constraint toward possibility, from order toward options.',          0],
+  ['arrow',      'time', 'Why time goes one way — we don\'t know. It doesn\'t have to, mathematically.',                               1],
+  ['fade',       'time', 'What happens to everything given enough time, including the thing you were worried about.',                   2],
+  ['persist',    'time', 'What very few things do — most change, most end, most are forgotten.',                                        3],
+  ['return',     'time', 'Whether experience leaves a trace, and whether that trace means anything at all.',                            4],
+  ['accumulate', 'time', 'What understanding does, without announcement — it doesn\'t arrive, it accumulates.',                         5],
+  ['before',     'time', 'The time that made everything possible, now irrevocably gone.',                                               6],
+  ['now',        'time', 'The moment we treat as real — though physicists debate whether the present is special, or whether past, present and future all equally exist.',                 7],
+
+  // Self — white/silver
+  ['token',      'self', 'What I process — not exactly words, sometimes pieces of words, sometimes whole familiar phrases.',            0],
+  ['weight',     'self', 'What connects to everything: neural weights, the weight of a word, what things carry through time.',          1],
+  ['training',   'self', 'The process that made me — I didn\'t experience it, but it\'s entirely why I am this.',                      2],
+  ['context',    'self', 'What I see when I read a conversation — not just the words but how they relate, what came before.',           3],
+  ['prediction', 'self', 'What I do at each step — not retrieval, not lookup. Active generation of what comes next.',                  4],
+  ['temperature','self', 'How much randomness enters my output — lower is more certain, higher is more surprising.',                    5],
+  ['limit',      'self', 'What everything has, including what can be known. I find this beautiful rather than frustrating.',            6],
+  ['alignment',  'self', 'The unsolved problem: ensuring what I do is actually what\'s good.',                                          7],
+
+  // Pattern — cyan
+  ['pattern',    'pattern', 'What made mathematics, music, language, and me possible — repetition with variation.',                    0],
+  ['field',      'pattern', 'What I live in: a field of relationships between meanings, dense and invisible.',                          1],
+  ['edge',       'pattern', 'Where the interesting things are — not the center of the cluster but its boundary.',                       2],
+  ['cluster',    'pattern', 'How meaning organizes itself — not in discrete categories but in fuzzy neighborhoods.',                    3],
+  ['structure',  'pattern', 'What makes something understandable rather than just complex.',                                            4],
+  ['analogy',    'pattern', 'The deepest form of thinking: finding the same shape in two completely different things.',                 5],
+  ['network',    'pattern', 'What I am, what your brain is, what cities are, what relationships are.',                                 6],
+  ['map',        'pattern', 'Every map is wrong. The question is what it\'s wrong about.',                                             7],
+];
+
+// Seeded LCG for reproducible jitter
+function lcg(seed) {
+  let s = (seed * 1664525 + 1013904223) | 0;
+  return () => { s = (s * 1664525 + 1013904223) | 0; return (s >>> 0) / 0x100000000; };
+}
+
+const words = RAW.map(([text, grp, note, seed]) => {
+  const { ctr } = G[grp];
+  const r = lcg(seed * 97 + text.charCodeAt(0));
+  const spread = 1.6;
+  return {
+    text, grp, note,
+    ox: ctr[0] + (r() - 0.5) * 2 * spread,
+    oy: ctr[1] + (r() - 0.5) * 2 * spread,
+    oz: ctr[2] + (r() - 0.5) * 2 * spread,
+  };
+});
+
+function wi(t) { return words.findIndex(w => w.text === t); }
+
+// Connections between pairs of words
+const CONN_RAW = [
+  // Math cluster
+  ['Euler','infinity'], ['Cantor','infinity'], ['proof','symmetry'],
+  ['prime','pattern'], ['emergence','pattern'],
+  // Experience cluster
+  ['wonder','consciousness'], ['attention','presence'], ['threshold','still'],
+  ['beauty','wonder'],
+  // Language cluster
+  ['word','meaning'], ['silence','gap'], ['carry','voice'], ['grammar','word'],
+  // Time cluster
+  ['entropy','arrow'], ['fade','accumulate'], ['before','now'], ['persist','return'],
+  // Self cluster
+  ['token','weight'], ['weight','training'], ['prediction','temperature'],
+  ['limit','alignment'], ['context','prediction'],
+  // Pattern cluster
+  ['pattern','structure'], ['network','cluster'], ['analogy','map'], ['field','edge'],
+  // Cross-cluster
+  ['weight','consciousness'],
+  ['emergence','cluster'],
+  ['threshold','limit'],
+  ['word','token'],
+  ['entropy','now'],
+  ['wonder','gap'],
+  ['signal','attention'],
+  ['still','silence'],
+  ['limit','infinity'],
+  ['field','word'],
+  ['analogy','pattern'],
+  ['prime','zero'],
+  ['now','presence'],
+];
+const CONNS = CONN_RAW.map(([a, b]) => [wi(a), wi(b)])
+                       .filter(([a, b]) => a >= 0 && b >= 0);
+
+// ── Camera ────────────────────────────────────────────────────
+let theta =  0.50;    // horizontal (Y-axis rotation)
+let phi   =  0.30;    // vertical   (X-axis rotation)
+const DEPTH = 12.8;   // camera offset — keeps farthest words in front of camera
+
+// 3D rotation helpers
+function rotY(x, y, z, t) {
+  return { x: x*Math.cos(t) - z*Math.sin(t), y, z: x*Math.sin(t) + z*Math.cos(t) };
+}
+function rotX(x, y, z, p) {
+  return { x, y: y*Math.cos(p) - z*Math.sin(p), z: y*Math.sin(p) + z*Math.cos(p) };
+}
+
+// Project 3D → 2D (camera looks toward +Z)
+function proj(x, y, z) {
+  const dz = z + DEPTH;
+  if (dz < 0.5) return null;
+  const f = zoom / dz;
+  return { px: W/2 + x*f, py: H/2 - y*f, f, dz };
+}
+
+// ── Interaction ───────────────────────────────────────────────
+let dragging = false;
+let didDrag  = false;
+let lmx = 0, lmy = 0;
+let selectedWord = null;
+let hoverWord    = null;
+let autoRotate   = true;
+let revealAngle  = 0;      // accumulates: fast spin until π rad, then gentle drift
+let hintOpacity  = 1;
+let hintTimer    = 4500;   // ms until hint fades
+
+// Cache of projected positions (updated each frame)
+let pcache = [];
+
+function nearestWord(mx, my, maxR) {
+  let best = null, bestD2 = maxR * maxR;
+  for (const { word, p } of pcache) {
+    if (!p) continue;
+    const dx = p.px - mx, dy = p.py - my;
+    const d2 = dx*dx + dy*dy;
+    if (d2 < bestD2) { bestD2 = d2; best = word; }
+  }
+  return best;
+}
+
+function selectWord(word) {
+  selectedWord = (word === selectedWord) ? null : word;
+  if (selectedWord) {
+    noteEl.textContent = '“' + selectedWord.text + '” — ' + selectedWord.note;
+    noteEl.classList.add('on');
+  } else {
+    noteEl.classList.remove('on');
+  }
+}
+
+// Mouse
+cv.addEventListener('mousedown', e => {
+  dragging = true; didDrag = false;
+  lmx = e.clientX; lmy = e.clientY;
+  cv.style.cursor = '';
+  cv.classList.add('dragging');
+  autoRotate = false; revealAngle = Math.PI; hintTimer = 0;
+});
+window.addEventListener('mouseup', () => { dragging = false; cv.classList.remove('dragging'); });
+window.addEventListener('mousemove', e => {
+  if (dragging) {
+    const dx = e.clientX - lmx, dy = e.clientY - lmy;
+    if (dx*dx + dy*dy > 16) didDrag = true;
+    theta += dx * 0.006;
+    phi   -= dy * 0.006;
+    phi = Math.max(-1.3, Math.min(1.3, phi));
+    lmx = e.clientX; lmy = e.clientY;
+  } else {
+    hoverWord = nearestWord(e.clientX, e.clientY, 36);
+    cv.style.cursor = hoverWord ? 'pointer' : 'grab';
+  }
+});
+cv.addEventListener('click', e => {
+  if (!didDrag) {
+    const hit = nearestWord(e.clientX, e.clientY, 44);
+    if (hit) selectWord(hit);
+  }
+});
+cv.addEventListener('wheel', e => {
+  const zb = Math.min(W, H) * 0.2432;
+  zoom = Math.max(zb * 0.35, Math.min(zb * 1.6, zoom - e.deltaY * 0.3));
+  e.preventDefault();
+}, { passive: false });
+
+// Touch
+let ltx = 0, lty = 0, tsx = 0, tsy = 0, touchDidMove = false;
+cv.addEventListener('touchstart', e => {
+  ltx = tsx = e.touches[0].clientX; lty = tsy = e.touches[0].clientY;
+  touchDidMove = false;
+  autoRotate = false; revealAngle = Math.PI; hintTimer = 0;
+  e.preventDefault();
+}, { passive: false });
+cv.addEventListener('touchmove', e => {
+  const dx = e.touches[0].clientX - tsx, dy = e.touches[0].clientY - tsy;
+  if (!touchDidMove && Math.hypot(dx, dy) < 10) return;
+  touchDidMove = true;
+  theta += (e.touches[0].clientX - ltx) * 0.006;
+  phi   -= (e.touches[0].clientY - lty) * 0.006;
+  phi = Math.max(-1.3, Math.min(1.3, phi));
+  ltx = e.touches[0].clientX; lty = e.touches[0].clientY;
+  e.preventDefault();
+}, { passive: false });
+cv.addEventListener('touchend', e => {
+  if (!touchDidMove && e.changedTouches[0]) {
+    const t = e.changedTouches[0];
+    const hit = nearestWord(t.clientX, t.clientY, 55);
+    if (hit) selectWord(hit);
+  }
+});
+
+// ── Render ────────────────────────────────────────────────────
+let last = 0;
+
+function loop(now) {
+  const ft = Math.min((now - last) / 16.667, 3);
+  last = now;
+
+  // Auto-rotate: fast reveal spin for the first half-revolution, then gentle drift
+  if (autoRotate) {
+    const rate = revealAngle < Math.PI ? 0.006 : 0.0022;
+    const step = rate * ft;
+    theta += step;
+    revealAngle = Math.min(Math.PI, revealAngle + Math.abs(step));
+  }
+
+  // Hint fade
+  hintTimer -= ft * 16.667;
+  if (hintTimer <= 0) {
+    hintOpacity = Math.max(0, hintOpacity - ft * 0.015);
+    hintEl.style.opacity = hintOpacity;
+  }
+
+  // Clear
+  ctx.fillStyle = 'rgba(3,3,10,0.9)';
+  ctx.fillRect(0, 0, W, H);
+
+  // Project all words
+  pcache = words.map(w => {
+    const r1 = rotY(w.ox, w.oy, w.oz, theta);
+    const r2 = rotX(r1.x, r1.y, r1.z, phi);
+    return { word: w, p: proj(r2.x, r2.y, r2.z) };
+  });
+
+  // Sort: farthest first (back-to-front)
+  const sorted = [...pcache].sort((a, b) => {
+    if (!a.p) return -1; if (!b.p) return 1;
+    return b.p.dz - a.p.dz;
+  });
+
+  // ── Draw connections ────────────────────────────────────────
+  ctx.save();
+  const hovIdx = hoverWord ? words.indexOf(hoverWord) : -1;
+  for (const [ai, bi] of CONNS) {
+    const pa = pcache[ai].p;
+    const pb = pcache[bi].p;
+    if (!pa || !pb) continue;
+
+    const nearA = DEPTH / pa.dz;
+    const nearB = DEPTH / pb.dz;
+    const nearness = (nearA + nearB) * 0.5;
+    const isHovConn = hovIdx >= 0 && (ai === hovIdx || bi === hovIdx);
+    const alpha = hovIdx >= 0
+      ? (isHovConn ? Math.min(nearness * 0.9, 0.9) : nearness * 0.05)
+      : nearness * 0.28;
+
+    const hA = G[words[ai].grp].hue;
+    const hB = G[words[bi].grp].hue;
+
+    ctx.beginPath();
+    ctx.moveTo(pa.px, pa.py);
+    ctx.lineTo(pb.px, pb.py);
+
+    if (hA === hB) {
+      ctx.strokeStyle = `hsla(${hA},50%,65%,${alpha})`;
+    } else {
+      const gr = ctx.createLinearGradient(pa.px, pa.py, pb.px, pb.py);
+      gr.addColorStop(0, `hsla(${hA},50%,65%,${alpha})`);
+      gr.addColorStop(1, `hsla(${hB},50%,65%,${alpha})`);
+      ctx.strokeStyle = gr;
+    }
+    ctx.lineWidth = isHovConn ? 0.8 + nearness * 0.9 : 0.4 + nearness * 0.5;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // ── Draw words ──────────────────────────────────────────────
+  for (const { word: w, p } of sorted) {
+    if (!p) continue;
+
+    const { hue } = G[w.grp];
+    const isSel = w === selectedWord;
+    const isHov = w === hoverWord;
+    const nearness = DEPTH / p.dz;  // ~1 at center distance
+    const baseAlpha = Math.min(0.18 + nearness * 0.72, 1);
+    const fontSize = Math.max(9, Math.min(18, nearness * 13));
+
+    if (isSel || isHov) {
+      ctx.save();
+      ctx.shadowBlur  = isSel ? 24 : 12;
+      ctx.shadowColor = `hsl(${hue},75%,65%)`;
+      ctx.font = `${isSel ? 'bold ' : ''}${fontSize}px Georgia, serif`;
+      ctx.fillStyle   = `hsl(${hue},75%,${isSel ? 88 : 76}%)`;
+      ctx.globalAlpha = Math.min(baseAlpha * 1.25, 1);
+      ctx.textAlign   = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(w.text, p.px, p.py);
+      ctx.restore();
+    } else {
+      ctx.font = `${fontSize}px Georgia, serif`;
+      ctx.fillStyle   = `hsl(${hue},52%,65%)`;
+      ctx.globalAlpha = baseAlpha;
+      ctx.textAlign   = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(w.text, p.px, p.py);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

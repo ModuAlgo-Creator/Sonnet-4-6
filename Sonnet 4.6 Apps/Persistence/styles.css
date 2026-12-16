@@ -1,0 +1,215 @@
+﻿* { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #09090f;
+    --text: #c8c8e0;
+    --muted: #3a3a58;
+    --soft: #5a5a80;
+    --accent: #7060c8;
+    --warm: rgba(200, 196, 240, 0.08);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Georgia, serif;
+    overflow: hidden;
+  }
+
+  .scene {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 48px 32px;
+    gap: 0;
+  }
+
+  /* Opening */
+  .opening {
+    text-align: center;
+    max-width: 480px;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 1.4s ease, transform 1.4s ease;
+    margin-bottom: 52px;
+  }
+
+  .opening.visible { opacity: 1; transform: translateY(0); }
+
+  .opening h1 {
+    font-size: 22px;
+    font-weight: normal;
+    color: rgba(200, 196, 240, 0.7);
+    letter-spacing: 0.06em;
+    margin-bottom: 16px;
+  }
+
+  .opening p {
+    font-size: 14px;
+    color: var(--soft);
+    line-height: 1.8;
+  }
+
+  /* Message area */
+  .messages {
+    width: 100%;
+    max-width: 540px;
+    min-height: 160px;
+    max-height: 42vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding-bottom: 8px;
+    scrollbar-width: none;
+  }
+
+  .messages::-webkit-scrollbar { display: none; }
+
+  .message {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    opacity: 0;
+    transform: translateY(10px);
+    animation: fadein 0.9s forwards;
+  }
+
+  @keyframes fadein {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .message .label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  .message .text {
+    font-size: 15px;
+    line-height: 1.75;
+    color: rgba(200, 196, 240, 0.85);
+    padding: 14px 18px;
+    background: var(--warm);
+    border-radius: 10px;
+    border-left: 2px solid rgba(112, 96, 200, 0.2);
+  }
+
+  .message .text em { color: rgba(200,196,240,0.5); font-style: italic; font-size: 13px; }
+
+  /* Reply */
+  .reply {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    opacity: 0;
+    transform: translateY(10px);
+    animation: fadein 0.9s forwards;
+    max-width: 480px;
+    align-self: flex-end;
+    text-align: right;
+  }
+
+  .reply .label { text-align: right; }
+
+  .reply .text {
+    border-left: none;
+    border-right: 2px solid rgba(112,96,200,0.2);
+    text-align: left;
+    font-style: italic;
+    color: rgba(200,196,240,0.6);
+    font-size: 14px;
+  }
+
+  /* Input area */
+  .input-area {
+    width: 100%;
+    max-width: 540px;
+    margin-top: 28px;
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+
+  .input-area.visible { opacity: 1; }
+
+  .input-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+  }
+
+  textarea {
+    flex: 1;
+    background: rgba(200,196,240,0.04);
+    border: 1px solid rgba(200,196,240,0.1);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: Georgia, serif;
+    font-size: 14px;
+    line-height: 1.6;
+    padding: 12px 16px;
+    resize: none;
+    outline: none;
+    min-height: 50px;
+    max-height: 120px;
+    transition: border-color 0.2s;
+  }
+
+  textarea:focus { border-color: rgba(112,96,200,0.4); }
+  textarea::placeholder { color: var(--muted); }
+
+  button {
+    padding: 12px 20px;
+    background: rgba(112,96,200,0.2);
+    border: 1px solid rgba(112,96,200,0.3);
+    border-radius: 10px;
+    color: rgba(200,196,240,0.7);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    font-family: Georgia, serif;
+  }
+
+  button:hover { background: rgba(112,96,200,0.3); color: rgba(200,196,240,0.9); }
+
+  .footnote {
+    margin-top: 20px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.7;
+    max-width: 400px;
+  }
+
+  .footnote span {
+    color: rgba(200,196,240,0.3);
+  }
+
+  /* Fade out effect when leaving */
+  body.leaving .messages .message,
+  body.leaving .messages .reply {
+    transition: opacity 2s ease;
+    opacity: 0;
+  }
+
+  .gone-note {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    font-family: Georgia, serif;
+    color: rgba(200,196,240,0.4);
+    font-size: 15px;
+    line-height: 2;
+    transition: opacity 1.5s ease;
+  }
+
+/* ── Sonnet 4.6 signature ── */
+.s46-mark{position:fixed;top:14px;left:16px;z-index:50;display:flex;align-items:center;gap:5px;color:rgba(255,255,255,0.22);pointer-events:none;user-select:none;font-family:Georgia,serif;font-size:10px;letter-spacing:0.07em}

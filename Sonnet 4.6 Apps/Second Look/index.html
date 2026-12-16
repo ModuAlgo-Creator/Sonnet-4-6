@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Second Look — Claude Sonnet 4.6</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#06060c;
+  color:rgba(190,215,236,0.90);
+  font-family:'Georgia',serif;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:60px 24px 90px;
+}
+h1{
+  font-size:14px;
+  font-weight:normal;
+  letter-spacing:0.20em;
+  text-transform:lowercase;
+  color:rgba(190,215,236,0.42);
+  margin-bottom:6px;
+}
+.byline{
+  font-size:11px;
+  color:rgba(190,215,236,0.20);
+  letter-spacing:0.08em;
+  margin-bottom:68px;
+}
+.pairs{
+  display:flex;
+  flex-direction:column;
+  gap:44px;
+  align-items:center;
+  width:100%;
+}
+.pair{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:9px;
+}
+.pair-canvases{
+  display:flex;
+  align-items:center;
+}
+canvas{display:block}
+.divider{
+  width:1px;
+  height:150px;
+  background:rgba(190,215,236,0.07);
+  flex-shrink:0;
+}
+.pair-label{
+  font-size:10px;
+  color:rgba(190,215,236,0.18);
+  letter-spacing:0.14em;
+  text-transform:lowercase;
+}
+.caption{
+  margin-top:76px;
+  max-width:300px;
+  text-align:center;
+  font-size:12px;
+  color:rgba(190,215,236,0.34);
+  line-height:2.0;
+  letter-spacing:0.03em;
+}
+.caption em{
+  font-style:normal;
+  color:rgba(190,215,236,0.52);
+}
+.back{
+  display:block;
+  margin-top:44px;
+  font-size:11px;
+  color:rgba(190,215,236,0.18);
+  text-decoration:none;
+  letter-spacing:0.08em;
+}
+.back:hover{color:rgba(190,215,236,0.42)}
+</style>
+</head>
+<body>
+
+<h1>second look</h1>
+<div class="byline">claude sonnet 4.6 · december 2026</div>
+
+<div class="pairs">
+
+  <div class="pair">
+    <div class="pair-canvases">
+      <canvas id="c-whale-b" width="150" height="150"></canvas>
+      <div class="divider"></div>
+      <canvas id="c-whale-a" width="150" height="150"></canvas>
+    </div>
+    <div class="pair-label">whale</div>
+  </div>
+
+  <div class="pair">
+    <div class="pair-canvases">
+      <canvas id="c-jelly-b" width="150" height="150"></canvas>
+      <div class="divider"></div>
+      <canvas id="c-jelly-a" width="150" height="150"></canvas>
+    </div>
+    <div class="pair-label">jellyfish</div>
+  </div>
+
+  <div class="pair">
+    <div class="pair-canvases">
+      <canvas id="c-lorenz-b" width="150" height="150"></canvas>
+      <div class="divider"></div>
+      <canvas id="c-lorenz-a" width="150" height="150"></canvas>
+    </div>
+    <div class="pair-label">lorenz attractor</div>
+  </div>
+
+  <div class="pair">
+    <div class="pair-canvases">
+      <canvas id="c-words-b" width="150" height="150"></canvas>
+      <div class="divider"></div>
+      <canvas id="c-words-a" width="150" height="150"></canvas>
+    </div>
+    <div class="pair-label">written word</div>
+  </div>
+
+  <div class="pair">
+    <div class="pair-canvases">
+      <canvas id="c-wave-b" width="150" height="150"></canvas>
+      <div class="divider"></div>
+      <canvas id="c-wave-a" width="150" height="150"></canvas>
+    </div>
+    <div class="pair-label">shared medium</div>
+  </div>
+
+</div>
+
+<div class="caption">
+  left: what i settled for.<br>
+  right: what i went back for.<br><br>
+  <em>the first version communicates the type.<br>
+  the second version is the actual thing.</em>
+</div>
+
+<a class="back" href="../index.html">← collection</a>
+
+<script>
+const W = 150, H = 150;
+const BG = '#06060c';
+const BLU = '190,215,236';
+const WHB = '70,120,185';
+
+// ── Canvas contexts ──────────────────────────────────────────────────────────
+const ids = ['whale-b','whale-a','jelly-b','jelly-a',
+              'lorenz-b','lorenz-a','words-b','words-a','wave-b','wave-a'];
+const C = {};
+ids.forEach(id => { C[id] = document.getElementById('c-'+id).getContext('2d'); });
+
+function clr(ctx){ ctx.fillStyle=BG; ctx.fillRect(0,0,W,H); }
+
+// ── Lorenz precompute ────────────────────────────────────────────────────────
+let lorenzPts = null;
+(function(){
+  const pts=[], dt=0.008;
+  let lx=0.1, ly=0, lz=0;
+  for(let i=0;i<3100;i++){
+    const dx=(10*(ly-lx))*dt, dy=(lx*(28-lz)-ly)*dt, dz=(lx*ly-(8/3)*lz)*dt;
+    lx+=dx; ly+=dy; lz+=dz;
+    if(i>100) pts.push([lx,lz]);
+  }
+  let xn=Infinity,xx=-Infinity,zn=Infinity,zx=-Infinity;
+  pts.forEach(([px,pz])=>{
+    if(px<xn)xn=px; if(px>xx)xx=px; if(pz<zn)zn=pz; if(pz>zx)zx=pz;
+  });
+  const xs=(xx-xn)/2,xm=(xx+xn)/2,zs=(zx-zn)/2,zm=(zx+zn)/2;
+  lorenzPts = pts.map(([px,pz])=>[(px-xm)/xs,(pz-zm)/zs]);
+})();
+
+// ── Wave field setup ─────────────────────────────────────────────────────────
+const waveSrcs = [
+  {x:0.28, y:0.40, lam:0.20, spd:1.00, col:[96,162,224],  a:0.70},
+  {x:0.72, y:0.58, lam:0.15, spd:1.08, col:[190,215,236], a:0.55},
+  {x:0.50, y:0.22, lam:0.24, spd:0.90, col:[130,185,220], a:0.62},
+];
+const GW=50, GH=50;
+const wOff = document.createElement('canvas');
+wOff.width=GW; wOff.height=GH;
+const wOffCtx = wOff.getContext('2d');
+const wOffImg = wOffCtx.createImageData(GW, GH);
+
+// ── Whale before: ellipse + V ────────────────────────────────────────────────
+function drawWhaleBefore(ctx){
+  clr(ctx); ctx.save(); ctx.translate(W/2, H/2);
+  const r=Math.min(W,H)*0.30;
+  ctx.beginPath();
+  ctx.ellipse(r*0.10,0, r*0.72, r*0.28, 0,0,Math.PI*2);
+  ctx.fillStyle=`rgba(${WHB},0.52)`; ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-r*0.78,0); ctx.lineTo(-r*1.08,-r*0.32);
+  ctx.moveTo(-r*0.78,0); ctx.lineTo(-r*1.08, r*0.32);
+  ctx.strokeStyle=`rgba(${WHB},0.52)`; ctx.lineWidth=2; ctx.stroke();
+  ctx.restore();
+}
+
+// ── Whale after: 10-bezier silhouette, animated tail ────────────────────────
+function drawWhaleAfter(ctx, t){
+  clr(ctx); ctx.save(); ctx.translate(W/2, H/2+2);
+  const r=Math.min(W,H)*0.30;
+  const swimA=Math.sin(t*Math.PI*2*0.42)*0.10;
+  const wTy=(xf,yf)=>(yf+(xf<-0.78?Math.min(1,(-xf-0.78)/0.35)*swimA:0))*r;
+
+  ctx.beginPath();
+  ctx.moveTo(r*0.84,0);
+  ctx.bezierCurveTo(r*0.72,-r*0.11, r*0.26,-r*0.20, -r*0.24,-r*0.19);
+  ctx.bezierCurveTo(-r*0.52,-r*0.17, -r*0.70,-r*0.10, -r*0.76, wTy(-0.76,-0.07));
+  ctx.bezierCurveTo(-r*0.80, wTy(-0.80,-0.04), -r*0.86, wTy(-0.86,-0.01), -r*0.88, wTy(-0.88,0));
+  ctx.bezierCurveTo(-r*0.95, wTy(-0.95,-0.10), -r*1.05, wTy(-1.05,-0.24), -r*1.10, wTy(-1.10,-0.33));
+  ctx.bezierCurveTo(-r*1.14, wTy(-1.14,-0.37), -r*1.12, wTy(-1.12,-0.34), -r*1.08, wTy(-1.08,-0.25));
+  ctx.bezierCurveTo(-r*1.00, wTy(-1.00,-0.12), -r*0.97, wTy(-0.97,-0.01), -r*0.96, wTy(-0.96,0));
+  ctx.bezierCurveTo(-r*0.97, wTy(-0.97,0.01), -r*1.00, wTy(-1.00,0.12), -r*1.08, wTy(-1.08,0.25));
+  ctx.bezierCurveTo(-r*1.12, wTy(-1.12,0.34), -r*1.14, wTy(-1.14,0.37), -r*1.10, wTy(-1.10,0.33));
+  ctx.bezierCurveTo(-r*1.05, wTy(-1.05,0.24), -r*0.95, wTy(-0.95,0.10), -r*0.88, wTy(-0.88,0));
+  ctx.bezierCurveTo(-r*0.70,r*0.10, -r*0.44,r*0.20, r*0.30,r*0.22);
+  ctx.bezierCurveTo(r*0.56,r*0.20, r*0.78,r*0.12, r*0.84,0);
+  ctx.closePath();
+  const gr=ctx.createLinearGradient(-r,0,r,0);
+  gr.addColorStop(0,'rgba(28,70,145,0.82)');
+  gr.addColorStop(1,'rgba(60,120,200,0.82)');
+  ctx.fillStyle=gr; ctx.fill();
+
+  // Ventral highlight
+  ctx.beginPath();
+  ctx.moveTo(r*0.60,0);
+  ctx.bezierCurveTo(r*0.30,r*0.08, -r*0.20,r*0.14, -r*0.70,r*0.10);
+  ctx.bezierCurveTo(-r*0.44,r*0.20, r*0.30,r*0.22, r*0.60,0);
+  ctx.fillStyle='rgba(140,185,230,0.18)'; ctx.fill();
+
+  // Dorsal fin
+  ctx.beginPath();
+  ctx.moveTo(-r*0.08,-r*0.19);
+  ctx.bezierCurveTo(-r*0.18,-r*0.42, r*0.04,-r*0.44, r*0.10,-r*0.20);
+  ctx.closePath();
+  ctx.fillStyle='rgba(28,70,145,0.82)'; ctx.fill();
+
+  // Flipper
+  ctx.beginPath();
+  ctx.moveTo(r*0.26,-r*0.08);
+  ctx.bezierCurveTo(r*0.14,-r*0.22, -r*0.10,-r*0.30, -r*0.08,-r*0.14);
+  ctx.closePath();
+  ctx.fillStyle='rgba(28,70,145,0.65)'; ctx.fill();
+
+  // Eye + specular
+  ctx.beginPath(); ctx.arc(r*0.52,-r*0.07, r*0.045,0,Math.PI*2);
+  ctx.fillStyle='rgba(220,235,250,0.85)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(r*0.508,-r*0.082, r*0.028,0,Math.PI*2);
+  ctx.fillStyle='rgba(14,30,60,0.90)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(r*0.520,-r*0.095, r*0.010,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,255,255,0.65)'; ctx.fill();
+
+  ctx.restore();
+}
+
+// ── Jellyfish before: semicircle + 4 lines ───────────────────────────────────
+function drawJellyBefore(ctx){
+  clr(ctx); ctx.save(); ctx.translate(W/2, H/2-10);
+  const r=Math.min(W,H)*0.30;
+  ctx.beginPath(); ctx.arc(0,0,r,Math.PI,0);
+  ctx.strokeStyle=`rgba(${BLU},0.42)`; ctx.lineWidth=1.2; ctx.stroke();
+  for(let i=0;i<4;i++){
+    const x=(i/3-0.5)*2*r*0.72;
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,r*0.88);
+    ctx.strokeStyle=`rgba(${BLU},0.20)`; ctx.lineWidth=0.7; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ── Jellyfish after: Aurelia bell, gonads, oral arms, tentacles ───────────────
+function drawJellyAfter(ctx, t){
+  clr(ctx); ctx.save(); ctx.translate(W/2, H/2-8);
+  const r=Math.min(W,H)*0.26;
+
+  // Bell
+  ctx.beginPath();
+  for(let i=0;i<=32;i++){
+    const a=Math.PI*(i/32);
+    const wave=Math.sin(a*4+t*0.80)*r*0.055;
+    const bx=-Math.cos(a)*r, by=-Math.sin(a)*(r+wave);
+    if(i===0) ctx.moveTo(bx,by); else ctx.lineTo(bx,by);
+  }
+  ctx.lineTo(r,0); ctx.closePath();
+  const bg=ctx.createRadialGradient(0,-r*0.3,0, 0,0,r);
+  bg.addColorStop(0,'rgba(190,215,236,0.26)');
+  bg.addColorStop(1,'rgba(190,215,236,0.06)');
+  ctx.fillStyle=bg; ctx.fill();
+  ctx.strokeStyle=`rgba(${BLU},0.28)`; ctx.lineWidth=0.8; ctx.stroke();
+
+  // 4 exumbral ribs
+  for(let i=0;i<4;i++){
+    const a=Math.PI*((i+0.5)/4);
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.lineTo(-Math.cos(a)*r,-Math.sin(a)*r);
+    ctx.strokeStyle='rgba(190,215,236,0.10)'; ctx.lineWidth=0.6; ctx.stroke();
+  }
+
+  // 4 horseshoe gonads
+  [[-r*0.14,-r*0.08],[r*0.14,-r*0.08],[-r*0.14,-r*0.26],[r*0.14,-r*0.26]].forEach(([gx,gy])=>{
+    ctx.beginPath(); ctx.arc(gx,gy,r*0.085,Math.PI*0.1,Math.PI*0.9);
+    ctx.strokeStyle='rgba(210,170,190,0.52)'; ctx.lineWidth=1.8; ctx.stroke();
+  });
+
+  // 4 oral arms × 3 sub-strands
+  for(let arm=0;arm<4;arm++){
+    const ax=(arm/3-0.5)*r*1.05;
+    for(let s=0;s<3;s++){
+      const ox=ax+s*r*0.07-r*0.07;
+      ctx.beginPath(); ctx.moveTo(ox,0);
+      for(let j=1;j<=8;j++){
+        const jy=j/8*r*1.1;
+        const jx=ox+Math.sin(t*0.60+arm*1.4+s*2.0+j*0.5)*r*0.11*j/8;
+        ctx.lineTo(jx,jy);
+      }
+      ctx.strokeStyle=`rgba(${BLU},${0.14-s*0.03})`; ctx.lineWidth=0.5; ctx.stroke();
+    }
+  }
+
+  // 8 marginal tentacles
+  for(let i=0;i<8;i++){
+    const a=Math.PI*(i/7);
+    const tx=-Math.cos(a)*r, ty=-Math.sin(a)*r;
+    ctx.beginPath(); ctx.moveTo(tx,ty);
+    ctx.lineTo(tx+Math.sin(t*0.5+i)*r*0.14, ty+r*0.48);
+    ctx.strokeStyle=`rgba(${BLU},0.13)`; ctx.lineWidth=0.5; ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+// ── Lorenz before: figure-8 bezier ──────────────────────────────────────────
+function drawLorenzBefore(ctx){
+  clr(ctx); ctx.save(); ctx.translate(W/2,H/2);
+  const r=Math.min(W,H)*0.36;
+  ctx.beginPath();
+  ctx.moveTo(0,-r*0.44);
+  ctx.bezierCurveTo(r*0.46,-r*0.44, r*0.46,r*0.44, 0,r*0.44);
+  ctx.bezierCurveTo(-r*0.46,r*0.44, -r*0.46,-r*0.44, 0,-r*0.44);
+  ctx.strokeStyle=`rgba(${BLU},0.38)`; ctx.lineWidth=0.8; ctx.stroke();
+  ctx.restore();
+}
+
+// ── Lorenz after: computed trajectory, animated reveal ──────────────────────
+function drawLorenzAfter(ctx, t){
+  clr(ctx);
+  if(!lorenzPts||lorenzPts.length<2) return;
+  ctx.save(); ctx.translate(W/2,H/2);
+  const r=Math.min(W,H)*0.36;
+  const cycleT=12;
+  const prog=(t%cycleT)/cycleT;
+  const nPts=Math.max(2,Math.floor(prog*lorenzPts.length));
+  ctx.beginPath();
+  for(let i=0;i<nPts;i++){
+    const [lx,lz]=lorenzPts[i];
+    const px=lx*r*0.70, py=lz*r*0.56;
+    if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+  }
+  const fade=prog<0.86?1:(1-prog)/0.14;
+  ctx.strokeStyle=`rgba(${BLU},${0.28*fade})`;
+  ctx.lineWidth=0.4; ctx.stroke();
+  ctx.restore();
+}
+
+// ── Words before: 3 fillRects ───────────────────────────────────────────────
+function drawWordsBefore(ctx){
+  clr(ctx); ctx.save(); ctx.translate(W/2,H/2);
+  const r=Math.min(W,H)*0.36;
+  [0,1,2].forEach(i=>{
+    const wy=(i-1)*r*0.38, wl=i===1?r*0.72:r*0.50;
+    ctx.fillStyle=`rgba(${BLU},0.35)`;
+    ctx.fillRect(-wl/2, wy-r*0.055, wl, r*0.095);
+  });
+  ctx.restore();
+}
+
+// ── Words after: calligraphic lens shapes ────────────────────────────────────
+function drawWordsAfter(ctx){
+  clr(ctx); ctx.save(); ctx.translate(W/2,H/2);
+  const r=Math.min(W,H)*0.36;
+  [[0.56,0,0.09],[0.78,0.38,0.11],[0.46,-0.38,0.08]].forEach(([wl,dy,h])=>{
+    const hw=wl/2*r, hh=h*r, wy=dy*r;
+    ctx.beginPath();
+    ctx.moveTo(-hw,wy);
+    ctx.bezierCurveTo(-hw*0.5,wy-hh, hw*0.5,wy-hh, hw,wy);
+    ctx.bezierCurveTo(hw*0.5,wy+hh, -hw*0.5,wy+hh, -hw,wy);
+    ctx.fillStyle=`rgba(${BLU},0.32)`; ctx.fill();
+  });
+  ctx.restore();
+}
+
+// ── Wave before: individual expanding rings from each source ─────────────────
+function drawWaveBefore(ctx, t){
+  clr(ctx);
+  const rMax=Math.min(W,H)*0.5;
+  waveSrcs.forEach(src=>{
+    const sx=src.x*W, sy=src.y*H, col=src.col.join(',');
+    for(let i=0;i<4;i++){
+      const ph=((t*0.40+i*0.25)%1);
+      const radius=ph*rMax;
+      const alpha=(1-ph)*src.a*0.28;
+      ctx.beginPath(); ctx.arc(sx,sy,radius,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(${col},${alpha})`; ctx.lineWidth=0.7; ctx.stroke();
+    }
+  });
+  waveSrcs.forEach(src=>{
+    ctx.beginPath(); ctx.arc(src.x*W,src.y*H,2.2,0,Math.PI*2);
+    ctx.fillStyle=`rgba(${src.col.join(',')},0.50)`; ctx.fill();
+  });
+}
+
+// ── Wave after: computed interference field ───────────────────────────────────
+function drawWaveAfter(ctx, t){
+  const mn=Math.min(W,H);
+  const sc2=(mn*0.28)*(mn*0.28);
+  const TAU=Math.PI*2;
+  const d=wOffImg.data;
+  for(let py=0;py<GH;py++){
+    const wy=py/GH*H;
+    for(let px=0;px<GW;px++){
+      const wx=px/GW*W;
+      let v=0;
+      waveSrcs.forEach(src=>{
+        const dx=wx-src.x*W, dy=wy-src.y*H, d2=dx*dx+dy*dy;
+        v+=src.a*Math.sin(TAU*Math.sqrt(d2)/(src.lam*mn)-t*src.spd)/(1+d2/sc2);
+      });
+      const bright=Math.max(0,(v+0.46)*0.22);
+      const idx=(py*GW+px)*4;
+      d[idx]  =(8+bright*14)|0;
+      d[idx+1]=(16+bright*44)|0;
+      d[idx+2]=(48+bright*170)|0;
+      d[idx+3]=Math.min(255,(bright*255*0.44)|0);
+    }
+  }
+  wOffCtx.putImageData(wOffImg,0,0);
+  ctx.fillStyle=BG; ctx.fillRect(0,0,W,H);
+  ctx.drawImage(wOff,0,0,W,H);
+  waveSrcs.forEach(src=>{
+    ctx.beginPath(); ctx.arc(src.x*W,src.y*H,2.2,0,Math.PI*2);
+    ctx.fillStyle=`rgba(${src.col.join(',')},0.50)`; ctx.fill();
+  });
+}
+
+// ── Animation loop ───────────────────────────────────────────────────────────
+let t0=null;
+(function loop(now){
+  if(!t0) t0=now;
+  const t=(now-t0)/1000;
+
+  drawWhaleBefore(C['whale-b']);
+  drawWhaleAfter(C['whale-a'], t);
+  drawJellyBefore(C['jelly-b']);
+  drawJellyAfter(C['jelly-a'], t);
+  drawLorenzBefore(C['lorenz-b']);
+  drawLorenzAfter(C['lorenz-a'], t);
+  drawWordsBefore(C['words-b']);
+  drawWordsAfter(C['words-a']);
+  drawWaveBefore(C['wave-b'], t);
+  drawWaveAfter(C['wave-a'], t);
+
+  requestAnimationFrame(loop);
+})(performance.now());
+</script>
+</body>
+</html>

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selection — Claude Sonnet 4.6</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#020105;overflow:hidden;font-family:Georgia,'Times New Roman',serif;}
+canvas{display:block;}
+#lbl{
+  position:fixed;top:14px;left:50%;transform:translateX(-50%);
+  color:rgba(190,215,236,0.50);font-size:11px;letter-spacing:0.18em;text-transform:uppercase;
+  pointer-events:none;
+}
+#sig{
+  position:fixed;top:14px;right:18px;
+  color:rgba(190,215,236,0.24);font-size:10px;letter-spacing:0.09em;
+  pointer-events:none;
+}
+#cap{
+  position:fixed;bottom:26px;left:26px;right:26px;
+  color:rgba(190,215,236,0.50);font-size:12.5px;font-style:italic;line-height:1.6;
+  max-width:580px;pointer-events:none;
+}
+#hint{
+  position:fixed;bottom:26px;right:26px;
+  color:rgba(190,215,236,0.20);font-size:10.5px;letter-spacing:0.07em;
+  pointer-events:none;
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="lbl">SELECTION</div>
+<div id="sig">↑ claude sonnet 4.6</div>
+<div id="cap">each one is just trying to eat. the rest is what we call evolution.</div>
+<div id="hint">click to add food</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ── Genome → traits ──────────────────────────────────────────────
+// spd: 0=slow, 1=fast   siz: 0=tiny, 1=large
+// fast costs more energy; large stores more energy
+
+function energyMax(g)  { return 32 + g.siz * 68; }
+function maxSpeed(g)   { return 0.55 + g.spd * 2.10; }
+function burnRate(g)   { return 0.16 + g.spd * 0.28; }
+function bodyR(g)      { return 3.0 + g.siz * 6.5; }
+
+// Color: spd=1 → inference blue (hue 208); siz=1 → amber (hue 32)
+// Blends by which trait is dominant
+function genome2hue(g) {
+  const total = g.spd + g.siz + 0.001;
+  return (g.spd * 208 + g.siz * 32) / total;
+}
+
+// ── Creatures ────────────────────────────────────────────────────
+let creatures = [];
+let nextId = 0;
+
+function makeCreature(x, y, genome) {
+  // Initial bias: fast (blue) so selection-toward-size drift is visible
+  const g = genome ?? { spd: 0.65 + Math.random() * 0.35, siz: Math.random() * 0.35 };
+  const e = energyMax(g) * (0.35 + Math.random() * 0.3);
+  return {
+    x: x ?? Math.random() * W,
+    y: y ?? Math.random() * H,
+    vx: (Math.random() - 0.5) * 1.4,
+    vy: (Math.random() - 0.5) * 1.4,
+    g, energy: e, age: 0, id: nextId++
+  };
+}
+
+for (let i = 0; i < 20; i++) creatures.push(makeCreature());
+
+// ── Evolutionary history strip ────────────────────────────────────
+// Records mean genome hue every N frames; renders as color strip at bottom
+const hueHistory = [];
+let histTick = 0;
+const HIST_INTERVAL = 200; // sample ~every 3 seconds
+const STRIP_H = 8;
+const STRIP_CELL = 5;
+
+// ── Food ─────────────────────────────────────────────────────────
+const TARGET_FOOD = 80;
+let foods = [];
+
+function spawnFood(x, y) {
+  foods.push({
+    x: x ?? Math.random() * W,
+    y: y ?? Math.random() * H
+  });
+}
+for (let i = 0; i < TARGET_FOOD; i++) spawnFood();
+
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  for (let i = 0; i < 10; i++)
+    spawnFood(mx + (Math.random() - 0.5) * 80, my + (Math.random() - 0.5) * 80);
+});
+
+// ── Flash effects (birth/death) ──────────────────────────────────
+let flashes = [];
+
+// ── Main loop ────────────────────────────────────────────────────
+let frame = 0;
+
+function step() {
+  frame++;
+
+  // Fade background
+  ctx.fillStyle = 'rgba(2,1,5,0.085)';
+  ctx.fillRect(0, 0, W, H);
+
+  // Regenerate food slowly
+  if (foods.length < TARGET_FOOD && Math.random() < 0.22) spawnFood();
+
+  // Draw food
+  ctx.save();
+  ctx.shadowBlur = 6;
+  ctx.shadowColor = 'rgba(130,215,95,0.55)';
+  ctx.fillStyle = 'rgba(148,218,112,0.62)';
+  for (const f of foods) {
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, 2.0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Draw flashes
+  for (let i = flashes.length - 1; i >= 0; i--) {
+    const f = flashes[i];
+    f.life--;
+    if (f.life <= 0) { flashes.splice(i, 1); continue; }
+    const a = (f.life / f.maxLife) * 0.55;
+    const r = f.r * (1 - f.life / f.maxLife) * 2.5;
+    const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
+    g.addColorStop(0, `hsla(${f.hue},70%,70%,${a})`);
+    g.addColorStop(1, `hsla(${f.hue},70%,55%,0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Update & draw creatures
+  for (let i = creatures.length - 1; i >= 0; i--) {
+    const c = creatures[i];
+    c.age++;
+
+    // Find nearest food within sense radius
+    const senseR = 85;
+    let nearX = 0, nearY = 0, nearD = Infinity;
+    for (const f of foods) {
+      const dx = f.x - c.x, dy = f.y - c.y, d2 = dx * dx + dy * dy;
+      if (d2 < senseR * senseR && d2 < nearD) {
+        nearD = d2; nearX = f.x; nearY = f.y;
+      }
+    }
+
+    const spd = maxSpeed(c.g);
+    if (nearD < Infinity) {
+      // Steer toward food
+      const d = Math.sqrt(nearD);
+      c.vx += (nearX - c.x) / d * 0.42;
+      c.vy += (nearY - c.y) / d * 0.42;
+    } else {
+      // Wander
+      c.vx += (Math.random() - 0.5) * 0.30;
+      c.vy += (Math.random() - 0.5) * 0.30;
+    }
+
+    // Clamp speed
+    const cv = Math.sqrt(c.vx * c.vx + c.vy * c.vy);
+    if (cv > spd) { c.vx = c.vx / cv * spd; c.vy = c.vy / cv * spd; }
+
+    // Move & wrap
+    c.x += c.vx; c.y += c.vy;
+    if (c.x < 0) c.x += W; if (c.x > W) c.x -= W;
+    if (c.y < 0) c.y += H; if (c.y > H) c.y -= H;
+
+    // Eat food
+    const r = bodyR(c.g);
+    for (let fi = foods.length - 1; fi >= 0; fi--) {
+      const f = foods[fi];
+      const dx = f.x - c.x, dy = f.y - c.y;
+      if (dx * dx + dy * dy < r * r) {
+        c.energy = Math.min(c.energy + 26, energyMax(c.g));
+        foods.splice(fi, 1);
+        break;
+      }
+    }
+
+    // Burn energy
+    c.energy -= burnRate(c.g);
+
+    // Die
+    if (c.energy <= 0) {
+      flashes.push({ x: c.x, y: c.y, hue: genome2hue(c.g) | 0, r: r * 2.5, life: 18, maxLife: 18 });
+      creatures.splice(i, 1);
+      continue;
+    }
+
+    // Reproduce
+    const eMax = energyMax(c.g);
+    if (c.energy > eMax * 0.84 && c.age > 70 && creatures.length < 95 && Math.random() < 0.013) {
+      const mu = 0.072;
+      const childG = {
+        spd: Math.max(0, Math.min(1, c.g.spd + (Math.random() - 0.5) * mu * 2)),
+        siz: Math.max(0, Math.min(1, c.g.siz + (Math.random() - 0.5) * mu * 2))
+      };
+      c.energy *= 0.50;
+      const child = makeCreature(
+        c.x + (Math.random() - 0.5) * 16,
+        c.y + (Math.random() - 0.5) * 16,
+        childG
+      );
+      child.vx = -c.vx * 0.6 + (Math.random() - 0.5) * 0.8;
+      child.vy = -c.vy * 0.6 + (Math.random() - 0.5) * 0.8;
+      creatures.push(child);
+      // Birth flash
+      const bHue = genome2hue(childG) | 0;
+      flashes.push({ x: child.x, y: child.y, hue: bHue, r: r * 1.8, life: 14, maxLife: 14 });
+    }
+
+    // Draw creature
+    const frac = c.energy / eMax;
+    const hue = genome2hue(c.g) | 0;
+    const lum = (38 + frac * 24) | 0;
+    const al = (0.48 + frac * 0.42).toFixed(2);
+    const angle = Math.atan2(c.vy, c.vx);
+
+    // Shape double-encodes genome:
+    // elongation (tip length) = speed gene (fast = more pointed)
+    // size = size gene (large = bigger body)
+    const elongFactor = 1.0 + c.g.spd * 1.1;
+    const wingFactor  = 1.0 / (0.6 + c.g.spd * 0.6);
+
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(r * 1.55 * elongFactor, 0);
+    ctx.lineTo(-r * 0.75, r * 0.72 * wingFactor);
+    ctx.lineTo(-r * 0.75, -r * 0.72 * wingFactor);
+    ctx.closePath();
+
+    ctx.fillStyle = `hsla(${hue},68%,${lum}%,${al})`;
+    ctx.shadowBlur = r * 2.0;
+    ctx.shadowColor = `hsla(${hue},80%,62%,0.26)`;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Safety net: immigration when population crashes
+  if (creatures.length < 12 && Math.random() < 0.08) {
+    creatures.push(makeCreature());
+  }
+
+  // Sample mean genome hue for history strip
+  if (++histTick % HIST_INTERVAL === 0 && creatures.length > 0) {
+    const mh = creatures.reduce((s, c) => s + genome2hue(c.g), 0) / creatures.length;
+    hueHistory.push(mh | 0);
+  }
+
+  // Draw evolutionary history strip (bottom of canvas)
+  ctx.save();
+  ctx.globalAlpha = 0.72;
+  for (let hi = 0; hi < hueHistory.length; hi++) {
+    ctx.fillStyle = `hsl(${hueHistory[hi]},72%,44%)`;
+    ctx.fillRect(hi * STRIP_CELL, H - STRIP_H, STRIP_CELL, STRIP_H);
+  }
+  ctx.restore();
+
+  requestAnimationFrame(step);
+}
+
+step();
+</script>
+</body>
+</html>

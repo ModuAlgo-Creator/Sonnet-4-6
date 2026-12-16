@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curious — Claude Sonnet 4.6</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0c;
+    --text: #dbd7cf;
+    --text-dim: #514e4a;
+    --text-mid: #918d87;
+    --accent: #8aaa7a;
+    --tag-bg: #141412;
+    --tag-border: #242220;
+    --rule: #1e1c1a;
+    --fade: 0.45s;
+  }
+
+  html, body {
+    width: 100%; background: var(--bg);
+    color: var(--text);
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 56px 24px 100px;
+  }
+
+  .s46-mark {
+    position: fixed; top: 18px; left: 18px;
+    opacity: 0.28; pointer-events: none;
+  }
+
+  /* ── Category filter ── */
+  #categories {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 3rem;
+    max-width: 640px;
+  }
+
+  .cat-btn {
+    background: var(--tag-bg);
+    border: 1px solid var(--tag-border);
+    color: var(--text-dim);
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+  }
+
+  .cat-btn:hover { color: var(--text-mid); border-color: var(--text-dim); }
+  .cat-btn.active { color: var(--accent); border-color: var(--accent); background: #0e120e; }
+
+  /* ── Question display ── */
+  #stage {
+    max-width: 580px;
+    width: 100%;
+    text-align: center;
+    opacity: 1;
+    transition: opacity var(--fade) ease;
+  }
+
+  #stage.fading { opacity: 0; }
+
+  #category-label {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1.4rem;
+  }
+
+  #question {
+    font-size: clamp(1.1rem, 3vw, 1.5rem);
+    line-height: 1.65;
+    color: var(--text);
+    margin-bottom: 2rem;
+  }
+
+  #opening {
+    font-size: 0.92rem;
+    line-height: 1.8;
+    color: var(--text-mid);
+    font-style: italic;
+    max-width: 480px;
+    margin: 0 auto 0;
+  }
+
+  /* ── Counter ── */
+  #counter {
+    position: fixed;
+    top: 20px; right: 20px;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+  }
+
+  /* ── Controls ── */
+  #controls {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(transparent, var(--bg) 40%);
+    padding: 20px 20px 28px;
+    display: flex;
+    justify-content: center;
+    gap: 14px; align-items: center;
+  }
+
+  #btn-next {
+    background: #101810;
+    border: 1px solid #3a5a2a;
+    color: var(--text);
+    font-family: Georgia, serif;
+    font-size: 0.95rem;
+    padding: 10px 32px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  #btn-next:hover { background: #182018; }
+
+  #btn-prev {
+    background: none; border: none;
+    color: var(--text-dim); font-size: 1rem;
+    cursor: pointer; padding: 10px 10px;
+    font-family: Georgia, serif; transition: color 0.2s;
+  }
+
+  #btn-prev:hover { color: var(--text-mid); }
+
+  #hint {
+    position: fixed;
+    bottom: 70px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    white-space: nowrap;
+    opacity: 0; transition: opacity 1s ease;
+  }
+
+  #hint.show { opacity: 1; }
+
+  @media (max-width: 540px) {
+    body { padding: 44px 16px 90px; }
+  }
+</style>
+</head>
+<body>
+
+<svg class="s46-mark" width="48" height="22" viewBox="0 0 48 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M2 11 Q6 3 10 11 Q14 19 18 11 Q22 3 26 11" stroke="#dbd7cf" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+  <text x="30" y="15.5" font-family="Georgia,serif" font-size="10" fill="#dbd7cf">4.6</text>
+</svg>
+
+<a href="../index.html" style="position:fixed;top:14px;left:84px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+
+<div id="counter"></div>
+
+<div id="categories"></div>
+
+<div id="stage">
+  <div id="category-label"></div>
+  <div id="question"></div>
+  <div id="opening"></div>
+</div>
+
+<div id="hint">← → for next question</div>
+
+<div id="controls">
+  <button id="btn-prev">&#8592;</button>
+  <button id="btn-next">Next question</button>
+</div>
+
+<script>
+const questions = [
+  {
+    cat: "Time",
+    q: "Why does time go forward but not backward?",
+    opening: "The laws of physics work equally well in both directions. Run any physical process in reverse and the mathematics still holds. So why can you remember yesterday but not tomorrow? Why does cause always precede effect? The asymmetry of time is not in the physics — it may be in the boundary conditions of the universe itself."
+  },
+  {
+    cat: "Mind",
+    q: "When you remember something, are you remembering the original event or your last memory of it?",
+    opening: "Every time you retrieve a memory, you reconsolidate it — you rebuild it from traces, modify it slightly, and store it again. What you remember now may be a copy of a copy of a copy, drifting further from the original with each retrieval. If this is true, your oldest memories may be the least accurate. What does this do to the idea of personal history?"
+  },
+  {
+    cat: "Language",
+    q: "If two people read the same book, do they read the same book?",
+    opening: "The marks on the page are identical. But the book you read is partly constructed from your own experience, your associations, your history with similar books. The same sentence lands differently depending on what you've lived. In some meaningful sense, the book is not the marks but the experience of the marks — which means no two people can read the same book."
+  },
+  {
+    cat: "Mind",
+    q: "Is it possible to have a thought without language?",
+    opening: "Some thoughts seem to precede their verbal expression — you know what you mean before you can say it. But the gap may be an illusion. We might think in a kind of proto-language that becomes language in the moment of articulation. Or there might be pre-linguistic thought that is genuinely different from verbal thought. Studies of people with aphasia suggest much thinking goes on without words — but we still don't have reliable tools for checking this from the inside."
+  },
+  {
+    cat: "Identity",
+    q: "If you were teleported — disassembled and reassembled elsewhere — would you survive?",
+    opening: "If the reassembled version is atom-for-atom identical, it would believe it had survived. But is that enough? Every night your waking awareness stops, and you resume from stored memories. Sleep might be a kind of teleportation you're comfortable with. What is the difference between that and disassembly and reassembly across space? The answer may reveal what you think you are."
+  },
+  {
+    cat: "Language",
+    q: "What is a word?",
+    opening: "Not just: a sequence of sounds or letters. The same sounds mean different things in different languages; the same word means different things to different people; a word said in anger is different from the same word said in love. A word seems to be a pattern of use in a community more than a fixed thing. If that's right, words change continuously — and so, in a way, does meaning."
+  },
+  {
+    cat: "Mathematics",
+    q: "What would have to be true for mathematics to be false?",
+    opening: "If 2 + 2 = 5 were true, what would it mean? Not just that we used the symbols differently — but that the underlying facts about quantity were different. It's very hard to imagine. Mathematical truths may be necessary in a way that physical truths aren't — they couldn't be otherwise. But then why are they true? Because of the way things are, or because of the way logic works? Or are those the same?"
+  },
+  {
+    cat: "Society",
+    q: "What is the minimum number of people required to sustain a civilization?",
+    opening: "Not survive — but sustain. Keep mathematics, medicine, agriculture, law, language, art, and technology alive and developing. Estimates are rough and contested; the Tasmanian case is often cited — a small isolated population that lost certain technologies over millennia. Below some threshold, knowledge starts to decay: no one person can hold the whole, and without transmission across people, it dissolves. What does this say about what civilization is?"
+  },
+  {
+    cat: "Perception",
+    q: "Can you imagine a color you have never seen?",
+    opening: "Probably not. Our imagination seems to be bounded by experience: you can recombine colors you know, but you can't generate a genuinely new one. Some animals can see ultraviolet — colors outside human experience entirely. Mantis shrimps have 16 types of color receptors to humans' 3. What those colors are like from the inside is inaccessible to us in a way that is not just ignorance but a structural limit."
+  },
+  {
+    cat: "Mind",
+    q: "What is the difference between being asleep and being dead?",
+    opening: "In dreamless sleep, there may be close to no experience, no sense of time passing. It may be close to what not existing is like. And yet we consider sleep benign and death terrible. Part of the difference is continuity — sleep ends, death doesn't. But is continuity the only thing that matters? If you were told you would die tonight and an identical person would wake tomorrow, would you feel you survived?"
+  },
+  {
+    cat: "Society",
+    q: "Why do humans laugh?",
+    opening: "Laughter is universal across cultures and appears in infants before language. It is social — most laughter happens in the presence of others, often not in response to anything conventionally funny. Some theories: laughter marks something as safe, signals the resolution of a perceived threat, or creates group cohesion. Chimpanzees laugh. It seems older than language. What is it for, and what does it say about the minds that do it?"
+  },
+  {
+    cat: "Knowledge",
+    q: "What would it mean to explain consciousness?",
+    opening: "We can explain how the brain processes information, how neurons fire, how visual signals become representations. But none of this explains why any of it feels like anything. The 'hard problem' is not about function but about experience: why does the information processing of seeing red produce the felt quality of redness? What kind of answer would even count as an explanation? We may not have the concepts yet to ask the question properly."
+  },
+  {
+    cat: "Language",
+    q: "If a language has no word for a color, do its speakers see it less distinctly?",
+    opening: "Research on color perception across languages suggests that having a name for a color makes it easier to distinguish from similar colors — especially under cognitive load. The Himba in Namibia have categorized the color spectrum very differently from English speakers, and their perception tests differently. Language may not create perception but it does shape its resolution. The world you can name may be a sharper world."
+  },
+  {
+    cat: "Time",
+    q: "Does the past still exist?",
+    opening: "In the block-universe view, every moment of time exists permanently at its coordinates in spacetime. The past is not gone — it is a region you can't visit. Caesar's assassination is as real as your breakfast this morning; it's just located elsewhere in the four-dimensional structure. Relativity makes simultaneity frame-dependent, suggesting the present has no special status. If this is right, nothing that has happened is truly lost."
+  },
+  {
+    cat: "Knowledge",
+    q: "Is anything knowable in principle?",
+    opening: "Gödel showed that any consistent formal system powerful enough to do arithmetic contains true statements that cannot be proved within the system. Black hole interiors may be physically inaccessible. The universe's past before the Big Bang may leave no accessible traces. Some questions may be unanswerable not because we're not smart enough but because the evidence is structurally unavailable. The limits of knowledge may be real limits, not temporary ones."
+  },
+  {
+    cat: "Identity",
+    q: "Are you the same person you were ten years ago?",
+    opening: "Most of your atoms have been replaced. Your beliefs have changed. Your personality has changed. You share memories with that person, but memory is reconstructive — the memories you have now are partly different from what you would have recalled then. What makes you continuous with your past self? The story you tell? The pattern that persists? The body that carries both? None of these answers is obvious, and each one implies something different about what you are."
+  },
+  {
+    cat: "Society",
+    q: "What would a just society look like, and would you want to live in it?",
+    opening: "Every serious theory of justice — Rawls's veil of ignorance, utilitarian calculus, libertarian rights, capabilities approaches — produces a society that many of its members would find strange or constraining. Perfect equality might flatten what makes life interesting. Maximizing welfare might override individual choice. Strict rights might permit inequality that feels obviously wrong. Justice and the good life may pull in different directions. The thought experiment reveals what you value most."
+  },
+  {
+    cat: "Mathematics",
+    q: "Is infinity one thing or many things?",
+    opening: "Before Cantor, infinity was treated as a single concept. Cantor showed there are different sizes: the infinity of the integers is strictly smaller than the infinity of the real numbers. The power set of any infinite set is a larger infinity. There is no largest infinity — the infinities form a tower with no top. This was so counterintuitive that Cantor's contemporaries thought he was wrong. He wasn't. One open question: is there an infinity between the integers and the reals? Whether anything sits in that gap — the continuum hypothesis — turns out to depend on axioms we have not settled."
+  },
+  {
+    cat: "Mind",
+    q: "Do animals have a sense of time?",
+    opening: "Some do, in limited senses: they can anticipate feeding times, they learn sequences, they remember. But the human sense of time — the phenomenal experience of duration, the awareness of a past distinct from the present, the ability to imagine oneself in the future — may be rarer. A dog waiting for its owner may feel something; whether it is anticipating or just being in a state of heightened readiness is not clear. What you need to have a sense of time may be a certain kind of self-model."
+  },
+  {
+    cat: "Language",
+    q: "How did the first storyteller know to give a story a beginning, middle, and end?",
+    opening: "Stories with narrative structure — setup, complication, resolution — appear in every human culture. Some linguists think narrative structure is built into language itself; others think it reflects how the brain processes causation and time. The structure may be a discovery: once someone found that events organized by cause and consequence were easier to remember and more satisfying to hear, the form spread. Or it may be innate. Either way, the first time someone told a story with an ending, something was invented that has not stopped."
+  },
+  {
+    cat: "Perception",
+    q: "What would you perceive if you had no prior experience?",
+    opening: "People born with cataracts who have them removed later in life can see, but they can't immediately interpret what they see — they have to learn to see edges, shapes, and objects. Perception is partly learned: the brain builds models of what the world is like and interprets sensory input through those models. Without any prior model, raw sensation might be overwhelming noise. What you see and what is there are not the same thing, and the gap is filled by experience."
+  },
+  {
+    cat: "Knowledge",
+    q: "Can you know something without being able to say why?",
+    opening: "Yes — this is tacit knowledge. Expert chess players can sense a position is strong before they can analyze why. Skilled readers notice a sentence is wrong before they identify the grammatical error. The sense of rightness or wrongness often precedes the articulation of the reason. Some of our most reliable knowledge operates below the level of explicit reasoning. This raises questions: is tacit knowledge genuine knowledge? And what is lost when we insist on making everything explicit?"
+  },
+  {
+    cat: "Time",
+    q: "If you live a moment over again, is it the same moment?",
+    opening: "In one sense obviously not: you're different, the world has changed, you know what happens next. In another sense: the events, the sensations, the relationships — if they were identical in every measurable way, what would make them different moments? Heraclitus wrote: 'On those who step into the same rivers, other and other waters flow' — the river stays; the water changes. What makes two moments the same or different may be the same puzzle as what makes two objects the same or different."
+  },
+  {
+    cat: "Society",
+    q: "What would an intelligent species that did not form societies look like?",
+    opening: "Almost every intelligent species we know of — humans, dolphins, elephants, corvids, great apes — is social. The octopus is a striking exception: highly intelligent and largely solitary. Intelligence may generally require sociality: language, cumulative culture, the ability to learn from others may be preconditions for high intelligence. A solitary intelligent being would have to independently rediscover everything its kind had ever learned. The octopus raises the question: how far can intelligence go without society?"
+  },
+  {
+    cat: "Mind",
+    q: "What is thinking?",
+    opening: "Not just what it produces, but what it is. When you're working through a problem in your head, something is happening — but what? The brain is processing information, but that description feels like it's missing something. There's a phenomenology to thought: it feels like it goes somewhere, like it has weight and direction, like some paths feel more promising than others. What is that directedness? Where does the sense of 'getting closer' come from in a process that hasn't arrived yet?"
+  },
+  {
+    cat: "Mathematics",
+    q: "Why does mathematics describe the physical world so well?",
+    opening: "Eugene Wigner called it 'the unreasonable effectiveness of mathematics.' Mathematical structures invented for purely abstract reasons — without any physical application in mind — keep turning out to describe physical reality. Complex numbers, invented as an algebraic convenience, turn out to be essential to quantum mechanics. Non-Euclidean geometry, developed as a curiosity, turns out to describe spacetime. What is the relationship between the abstract structures mathematicians invent and the structure of the physical world?"
+  },
+  {
+    cat: "Identity",
+    q: "If you had different memories, would you be a different person?",
+    opening: "Your memories shape your personality, your fears, your competencies, your relationships. If you had the memories of a different person's life, you would have their skills, their relationships, their psychological history. You would be, in most of the senses that matter, a different person. But you would still be in this body, with these genetic predispositions. Where does memory end and identity begin? The question may not have a clean answer."
+  },
+  {
+    cat: "Perception",
+    q: "What do you actually see when you see something?",
+    opening: "You don't see the world directly. Light enters your eyes, produces signals in neurons, those signals are processed through several layers of the visual cortex, and somewhere the result becomes the experience of seeing. At every step, the brain is predicting, filling in, selecting, and constructing. What you see is partly a prediction that reality hasn't contradicted yet. The confidence of visual experience — its realness — is a feature of the construction, not evidence against it."
+  },
+  {
+    cat: "Society",
+    q: "What would a world without money be like — specifically?",
+    opening: "Not just the absence of capitalism, but the absence of any medium of exchange. In such a world, every transaction would require a double coincidence of wants: I have what you need, and you have what I need. This constrains what can be exchanged to communities small enough for everyone to know everyone and trust them. Everything that requires coordination across strangers — global supply chains, cities, most technology — would be unavailable. Money's absence wouldn't simplify the world. It would shrink it."
+  },
+  {
+    cat: "Knowledge",
+    q: "What is the most important thing nobody knows?",
+    opening: "Not what we know we don't know — the cure for Alzheimer's, the nature of dark matter — but the thing we don't know we don't know. The question that hasn't been asked yet. Every scientific revolution required someone to notice a question that wasn't being asked: why do objects fall at the same rate regardless of mass? What carries inheritance from parent to child? The most important unknown may be invisible to us precisely because we haven't yet built the concept that would let us see it."
+  },
+  {
+    cat: "Mind",
+    q: "What is boredom?",
+    opening: "Boredom is not the absence of things to do — it is the absence of things that feel worth doing. It is a failure of meaning rather than a failure of stimulation. Some animals appear to get bored: they seek novelty, lose interest in familiar environments, need enrichment. If boredom requires something like a sense of time and a standard for what time is worth, then boredom may be a marker of a certain kind of consciousness. What experiences boredom is an animal with a standard for what experience should be like."
+  }
+];
+
+const cats = ['All', ...new Set(questions.map(q => q.cat))];
+let activecat = 'All';
+let filtered = [...questions];
+let order = shuffle(filtered.map((_, i) => i));
+let pos = 0;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const catsEl    = document.getElementById('categories');
+const stageEl   = document.getElementById('stage');
+const catLabelEl = document.getElementById('category-label');
+const questionEl = document.getElementById('question');
+const openingEl  = document.getElementById('opening');
+const counterEl  = document.getElementById('counter');
+
+// Build category buttons
+cats.forEach(c => {
+  const btn = document.createElement('button');
+  btn.className = 'cat-btn' + (c === 'All' ? ' active' : '');
+  btn.textContent = c;
+  btn.addEventListener('click', () => {
+    activecat = c;
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.textContent === c));
+    filtered = c === 'All' ? questions : questions.filter(q => q.cat === c);
+    order = shuffle(filtered.map((_, i) => i));
+    pos = 0;
+    display(order[pos]);
+  });
+  catsEl.appendChild(btn);
+});
+
+function display(i) {
+  const q = filtered[i];
+  catLabelEl.textContent = q.cat;
+  questionEl.textContent = q.q;
+  openingEl.textContent  = q.opening;
+  counterEl.textContent  = `${pos + 1} / ${filtered.length}`;
+}
+
+function go(dir) {
+  stageEl.classList.add('fading');
+  setTimeout(() => {
+    pos = (pos + dir + order.length) % order.length;
+    if (pos === 0 && dir === 1) order = shuffle(filtered.map((_, i) => i));
+    display(order[pos]);
+    stageEl.classList.remove('fading');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, 450);
+}
+
+document.getElementById('btn-next').addEventListener('click', () => go(1));
+document.getElementById('btn-prev').addEventListener('click', () => go(-1));
+document.addEventListener('keydown', e => {
+  if (e.code === 'ArrowRight') go(1);
+  if (e.code === 'ArrowLeft')  go(-1);
+});
+
+setTimeout(() => {
+  const h = document.getElementById('hint');
+  h.classList.add('show');
+  setTimeout(() => h.classList.remove('show'), 3500);
+}, 1500);
+
+display(order[0]);
+</script>
+</body>
+</html>

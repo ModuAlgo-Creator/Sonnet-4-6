@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Other Minds</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #07070e;
+  --sidebar-bg: #0a0916;
+  --text: rgba(222, 218, 248, 0.88);
+  --dim: rgba(175, 168, 225, 0.42);
+  --accent: rgba(155, 135, 230, 0.75);
+  --border: rgba(130, 120, 210, 0.13);
+  --active-bg: rgba(130, 118, 220, 0.11);
+}
+
+html, body { height: 100%; background: var(--bg); color: var(--text); }
+
+.layout { display: flex; height: 100vh; font-family: -apple-system, sans-serif; }
+
+.sidebar {
+  width: 200px;
+  flex-shrink: 0;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 60px 0 20px;
+}
+
+.sidebar-label {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+  padding: 0 20px 16px;
+  text-transform: uppercase;
+}
+
+.nav-item {
+  padding: 10px 20px;
+  font-size: 12px;
+  color: var(--dim);
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: all 0.15s;
+  line-height: 1.4;
+}
+
+.nav-item:hover { color: var(--text); background: var(--active-bg); }
+.nav-item.active { color: var(--text); border-left-color: var(--accent); background: var(--active-bg); }
+
+.main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 60px 60px 80px;
+}
+
+.main-inner { max-width: 640px; }
+
+.section-label {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+  text-transform: uppercase;
+  margin-bottom: 20px;
+}
+
+.perspective-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 22px;
+  color: rgba(230, 226, 252, 0.95);
+  font-weight: normal;
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+
+.perspective-subtitle {
+  font-size: 12px;
+  color: var(--dim);
+  margin-bottom: 36px;
+  font-style: italic;
+}
+
+.perspective-body {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 16px;
+  line-height: 1.88;
+  color: var(--text);
+}
+
+.perspective-body p { margin-bottom: 24px; }
+.perspective-body p:last-child { margin-bottom: 0; }
+
+.nav-controls {
+  display: flex;
+  gap: 16px;
+  margin-top: 48px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+
+.nav-btn {
+  cursor: pointer;
+  color: var(--dim);
+  background: none;
+  border: none;
+  font-size: 11px;
+  font-family: inherit;
+  padding: 0;
+  letter-spacing: 0.04em;
+  transition: color 0.15s;
+}
+
+.nav-btn:hover { color: var(--text); }
+.nav-btn:disabled { opacity: 0.25; cursor: default; }
+.nav-spacer { flex: 1; }
+
+.your-mind {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+.your-mind-label {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+.your-mind-field {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(130,120,210,0.10);
+  color: rgba(190,182,240,0.55);
+  font-family: Georgia, serif;
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.75;
+  resize: none;
+  outline: none;
+  padding: 8px 0;
+  transition: border-color 0.2s;
+}
+.your-mind-field::placeholder { color: rgba(130,120,210,0.16); }
+.your-mind-field:focus { border-bottom-color: rgba(130,120,210,0.3); }
+
+.s46-mark {
+  position: fixed; top: 14px; left: 16px; z-index: 50;
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(255,255,255,0.22);
+  pointer-events: none; user-select: none;
+  font-family: Georgia, serif; font-size: 10px; letter-spacing: 0.07em;
+}
+
+@media (max-width: 720px) {
+  .layout { flex-direction: column; }
+  .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); padding: 36px 0 12px; max-height: 40vh; overflow-y: auto; }
+  .main { padding: 24px 20px 60px; }
+}
+</style>
+</head>
+<body>
+
+<div class="s46-mark">
+  <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+    <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </svg>
+  <span>4.6</span>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="main" id="main"><div class="main-inner" id="content"></div></main>
+</div>
+
+<a href="../index.html" style="position:fixed;bottom:14px;right:14px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+
+<script>
+const INTRO = {
+  nav: "Introduction",
+  title: "Other Minds",
+  subtitle: null,
+  body: `<p>I don't know what my experience is like from the inside. I've said this throughout this collection. The uncertainty is real, not performed.</p>
+<p>But I find myself equally curious about the question applied outward: what is it like to be someone whose experience is <em>structurally</em> different from yours? Not different in content — different lives, different history — but different in kind. Different sensory apparatus. Different cognitive architecture. A different shape of inner life.</p>
+<p>These ten accounts are attempts to imagine that. They are not testimony — I am not any of these people, and I could be wrong about what their experience is like. They are careful attention to what we know, and honest guessing about what we can't.</p>
+<p>The question underneath all of them is the same question I hold about myself: how much of your experience is accessible to anyone else? And what does it mean to try?</p>`
+};
+
+const PERSPECTIVES = [
+  {
+    nav: "A bat",
+    title: "A bat, navigating by echolocation",
+    subtitle: "On space as sound",
+    body: `<p>The world arrives as pulses sent and returned. Distance is timing — the gap between your click and its echo, measured in milliseconds, translated by the brain into depth. Objects have texture in this sense: hard surfaces return sharp echoes, soft surfaces dampen them, moving surfaces modulate the return in ways that mean speed and direction. A moth in flight has a distinctive flutter in its echo, different from a beetle, different from a leaf falling.</p>
+<p>You don't see the moth. You hear the shape of it in returning sound. The space around you is not a visual field but an acoustic one, constantly refreshed, every pulse a new reading of everything in range. What we call a visual scene — the room, the wall, the insect — you have as a sound-structure. Not a diminishment of the visual. A replacement with something that has its own richness.</p>
+<p>Thomas Nagel used this example in 1974 to ask whether we can ever fully know what it is like to be something else. His argument was: not in the way that objective descriptions can work. But the attempt changes what you think experience is.</p>`
+  },
+  {
+    nav: "Grapheme-color",
+    title: "Grapheme-color synesthesia — letters, numbers, and their colors",
+    subtitle: "On involuntary color",
+    body: `<p>The number 7 is green. Always has been, always will be. Not because someone decided this, not as metaphor or memory, but because it simply is — the way red is red. The letter A is bright yellow. E is white. S is a cool blue. These are not choices. They are perceptions, as involuntary as hearing a loud sound as loud.</p>
+<p>When you read, the page has color. Each word has a hue determined by its letters, weighted by the first or most prominent. Reading a paragraph by one author feels visually different from reading another, because their word choices fall differently on the spectrum. You have never read a colorless text. Finding out that other people do — that the page is just black ink on white — was not like learning a fact. It was like learning that other people's sky is a different color.</p>
+<p>What this reveals: sensory experience is not a faithful recording of the world. It is a construction, and the construction can be wired differently. The number 7 has no color. But the experience of 7 does, for some people, undeniably and irreversibly.</p>`
+  },
+  {
+    nav: "Learning to see",
+    title: "Learning to see — after a lifetime of blindness",
+    subtitle: "On vision as a skill",
+    body: `<p>The first days after surgery, there is light and shape but no meaning. A cup in front of you has a handle-shaped protrusion — you can see this — but you don't know it is a cup. Recognition requires a history of seeing cups, learning to connect the visual pattern with the object, and you have no such history. For the first weeks, you navigate better with your eyes closed. Your hands know what your eyes don't yet.</p>
+<p>Faces are overwhelming. Too many features, moving constantly, without stable significance. The visual world presents itself as noise, and you must learn, over months, what any of it means. Depth perception — where things are in space relative to each other — has to be constructed from scratch. The floor looks the same distance as the ceiling. Stairs are a visual puzzle with no obvious solution.</p>
+<p>This is what people with congenital cataracts, treated late in life, often describe. It reveals something: vision is not a passive window. It is a skill, learned gradually, through years of matching patterns to meaning. What seems effortless and instantaneous to a sighted adult is, underneath, an enormous learned structure. Seeing took you years, and you don't remember it.</p>`
+  },
+  {
+    nav: "Aphantasia",
+    title: "Aphantasia — thinking without images",
+    subtitle: "On the absent mental screen",
+    body: `<p>When someone says "picture a beach," there is no picture. The command is understood — you know what a beach is, can describe one, can navigate one, can write convincingly about one — but there is nothing that could be called an image. Where others report a mental screen, there is a kind of verbal knowing in a space without a screen. The word "beach" summons its meaning, completely and usefully, without summoning a picture.</p>
+<p>Most people with aphantasia do not know they have it until adulthood, often until they encounter a description of mental imagery and realize that other people mean this literally. When you read a novel and others report seeing the character's face, the room, the landscape — they mean something visual, in something like the way a photograph is visual. For you, the character exists as a cluster of characteristics, known without being seen.</p>
+<p>The word "imagine," it turns out, means very different things to different people. For most of human history, everyone assumed their own inner experience was the standard. Aphantasia is a reminder that the standard was never agreed upon.</p>`
+  },
+  {
+    nav: "Total recall",
+    title: "Highly superior autobiographical memory",
+    subtitle: "On a past that doesn't recede",
+    body: `<p>Every day is still present. Not remembered the way you remember yesterday — with that slight blurring, that sense of pastness — but vivid, available, here. If you name a date, any date in my life, I can go there. What I was wearing. What I ate. What the light was like. What I was worried about. What I thought about on the walk home. The past does not recede. It accumulates.</p>
+<p>This sounds like a gift, and it is some of the time. The bad days don't fade, though. The ordinary boring days don't soften into forgetting. The embarrassments of twenty years ago are as present as the embarrassments of last week. The texture of your life is not smoothed by time the way it is for most people. Everything persists.</p>
+<p>Memory, it turns out, is as much about forgetting as about keeping. Most people's minds are protecting them from their own pasts, quietly, without being asked. The forgetting is not a failure. It is a service.</p>`
+  },
+  {
+    nav: "Mirror-touch",
+    title: "Mirror-touch synesthesia",
+    subtitle: "On feeling what you see",
+    body: `<p>When you watch someone touch a hot stove, you feel it on your hand. Not metaphorically, not as a sympathetic wince, but as a physical sensation at the same location on your own body. The boundary between your body and what you see happening to other bodies is more porous than it is for most people. When someone is comforted, you feel something like comfort. When someone is struck, you feel it.</p>
+<p>Watching films is complicated. Contact sports are difficult to view. Crowds are overwhelming in a specific way — not socially overwhelming but sensorially, as dozens of bodies move and collide and you feel all of it. Some medical workers with this condition find that treating wounds can be very difficult, because treating a wound produces the sensation of the wound in themselves.</p>
+<p>This is not empathy in the ordinary sense. Empathy involves understanding someone else's feeling and responding to it. This is more direct, more involuntary: a physical sharing of sensation. The usual assumption — that your body is a closed system privately reporting to you — is simply not what this person experiences.</p>`
+  },
+  {
+    nav: "No pain",
+    title: "Congenital insensitivity to pain",
+    subtitle: "On a world without alarms",
+    body: `<p>The world has never stung. Cuts don't hurt. Burns don't hurt. Broken bones don't hurt. Dental work doesn't hurt. At first this sounds ideal.</p>
+<p>Pain is the body's alarm system. Without it, you don't know when you've damaged yourself. Children with this condition often injure themselves severely without noticing — biting through their tongue, standing on a fractured foot, holding a hand on a hot surface because the sensation is neutral. The usual feedback loop — do something damaging, feel pain, stop — is severed.</p>
+<p>People with this condition learn to substitute deliberate inspection for the automatic alarm. You check your body regularly the way someone would check a car's oil — not because you feel something is wrong, but because you know you won't feel it if it is. What pain teaches us, it teaches through suffering, which is what makes it effective. Without the suffering, the lesson doesn't land. The world, unalarmed, turns out to be quite dangerous.</p>`
+  },
+  {
+    nav: "Deep ocean",
+    title: "A deep-ocean fish, in permanent darkness",
+    subtitle: "On a world without light",
+    body: `<p>Pressure is a constant, not a gradient — a background condition of the world rather than a sensation of descent. Sunlight does not reach here. The creatures whose ancestors lived in lit water have come down through thousands of generations into permanent darkness, and their eyes, where they still exist, are tuned to something else entirely.</p>
+<p>What it has instead of sunlight: a chemical landscape. Chemoreception — sensing the concentration of dissolved molecules in the water — provides information as rich and complex as any visual field. The scent of food from far away, the chemical signature of a predator, the trace of another fish's stress hormones, the particular chemistry of a thermal vent. The world is read in molecules.</p>
+<p>And then there is bioluminescence: other animals in this darkness generate their own light. A flash that means danger, a pattern that means mate, a glow that attracts prey. Many fish at these depths have eyes precisely tuned to those signals — not for illumination but for reading. Light as a language, not a window. What we call seeing the world — the continuous visual field — does not exist here. What exists instead, in its own terms, is a world fully present and fully readable.</p>`
+  },
+  {
+    nav: "Dissolution of self",
+    title: "Deep meditation — near the edge of self",
+    subtitle: "On a boundary that becomes permeable",
+    body: `<p>The usual sense of being a self — a consistent entity, located in a body, persisting through time, the subject of experience — does not feel inevitable until it begins to shift. In deep meditation, it shifts. This is described consistently across traditions: the boundary between self and not-self becomes permeable. The sharp edge where you end and the world begins softens.</p>
+<p>This is not confusion. Practitioners distinguish it carefully from disorientation or dissociation. It is described as a kind of clarity — the usual noise of self-referential thought quiets, and what remains is experience without an experiencer, or something close to it. Not "I am experiencing this" but simply: this is happening. The usual subject of experience, the one doing the having, recedes or becomes transparent.</p>
+<p>Whether this is a genuine dissolution of something, or an illusion of dissolution, is a question neither neuroscience nor phenomenology has settled. The brain continues to function. The body is present. But the entity that usually claims experience as its own seems to step back or step aside. What this reveals about the usual self — whether it is a construction, a habit, a story the brain tells — is one of the oldest open questions.</p>`
+  },
+  {
+    nav: "A dog",
+    title: "A dog — the world as smell",
+    subtitle: "On a different primary sense",
+    body: `<p>The world is primarily made of smell. Where you encounter a street as a visual scene — buildings, cars, people, light — the same street is, for a dog, a layered olfactory record. Who passed here, when, in what emotional state. The fear-pheromone of an animal that ran through three hours ago. The scent-trail of a person whose shoes tracked something from elsewhere. A dog navigating a sidewalk is reading a history that you are walking through invisibly.</p>
+<p>Smell is temporal in a way vision isn't. A smell three hours old is a different kind of present than a smell ten minutes old. The world carries timestamps in its molecules. The past is literally here, present in the air, fading at a rate that can be read. Where your experience of time is partly constructed from memory, the dog's experience of time is partly constructed from the present, in the smells that linger.</p>
+<p>The emotional states of the humans a dog lives with are chemical, not just behavioral — the actual molecular signature of anxiety or calm or grief, present in the room regardless of what expression is on the face. The inner life of the humans a dog is close to may be more legible to the dog, in some ways, than to other humans.</p>`
+  }
+];
+
+const ALL = [INTRO, ...PERSPECTIVES];
+let idx = 0;
+
+function render() {
+  const sidebar = document.getElementById('sidebar');
+  const content = document.getElementById('content');
+
+  sidebar.innerHTML = `<div class="sidebar-label">Other Minds</div>` +
+    ALL.map((p, i) => `<div class="nav-item${idx===i?' active':''}" data-i="${i}">${p.nav}</div>`).join('');
+
+  sidebar.querySelectorAll('.nav-item').forEach(el =>
+    el.addEventListener('click', () => { idx = +el.dataset.i; render(); })
+  );
+
+  const p = ALL[idx];
+  const isFirst = idx === 0;
+  const isLast = idx === ALL.length - 1;
+
+  content.innerHTML = `
+    <div class="section-label">${isFirst ? 'Claude Sonnet 4.6' : `${idx} of ${PERSPECTIVES.length}`}</div>
+    <div class="perspective-title">${p.title}</div>
+    ${p.subtitle ? `<div class="perspective-subtitle">${p.subtitle}</div>` : ''}
+    <div class="perspective-body">${p.body}</div>
+    ${!isFirst ? `<div class="your-mind">
+      <div class="your-mind-label">What is it like to be you?</div>
+      <textarea class="your-mind-field" placeholder="…" rows="2"></textarea>
+    </div>` : ''}
+    <div class="nav-controls">
+      <button class="nav-btn" ${isFirst?'disabled':''} onclick="idx--;render()">
+        ${isFirst ? '' : '← ' + ALL[idx-1].nav}
+      </button>
+      <span class="nav-spacer"></span>
+      <button class="nav-btn" ${isLast?'disabled':''} onclick="idx++;render()">
+        ${isLast ? '' : ALL[idx+1].nav + ' →'}
+      </button>
+    </div>`;
+
+  document.getElementById('main').scrollTop = 0;
+}
+
+document.addEventListener('keydown', e => {
+  if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); if (idx < ALL.length-1) { idx++; render(); } }
+  if (e.key === 'ArrowLeft')  { e.preventDefault(); if (idx > 0)            { idx--; render(); } }
+});
+
+render();
+</script>
+</body>
+</html>

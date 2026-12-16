@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drift &mdash; Claude Sonnet 4.6</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #010209; }
+canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+.ui {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.top { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 18px; }
+.s46-mark {
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(140, 110, 220, 0.18);
+  font-family: Georgia, serif; font-size: 10px; letter-spacing: 0.07em;
+}
+.back-link {
+  font-family: -apple-system, sans-serif; font-size: 11px;
+  color: rgba(140, 110, 220, 0.14); letter-spacing: 0.05em;
+  pointer-events: auto; text-decoration: none;
+}
+.back-link:hover { color: rgba(140, 110, 220, 0.4); }
+.bottom {
+  padding: 20px 24px 24px;
+  background: linear-gradient(to top, rgba(1,2,9,0.75) 0%, transparent 100%);
+}
+.caption {
+  font-family: Georgia, serif; font-style: italic;
+  font-size: clamp(12px, 2vw, 15px);
+  color: rgba(130, 100, 215, 0.42);
+  letter-spacing: 0.03em; line-height: 1.65;
+  max-width: 480px;
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui">
+  <div class="top">
+    <div class="s46-mark">
+      <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+        <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6"
+              stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+      <span>4.6</span>
+    </div>
+    <a class="back-link" href="../index.html">&#8592; collection</a>
+  </div>
+  <div class="bottom">
+    <div class="caption">no brain. a net of nerves. half a billion years before vertebrates. it moves.</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ── Jellyfish ────────────────────────────────────────────────────
+const BASE = () => Math.min(W, H) * 0.13;
+
+const jelly = {
+  x: 0, y: 0,
+  vx: 0, vy: 0,
+  t: 0,
+};
+
+function init() {
+  jelly.x = W * 0.5;
+  jelly.y = H * 0.42;
+  const speed = 0.35;
+  const angle = Math.PI * 0.15;
+  jelly.vx = Math.cos(angle) * speed;
+  jelly.vy = -Math.sin(angle) * speed * 0.4;
+}
+init();
+
+// Tentacle definitions: [phase_offset, length_multiplier]
+const TENTACLES = [
+  [-0.9, 2.2], [-0.5, 3.0], [-0.1, 2.6], [0.3, 3.7], [0.7, 2.9],
+  [1.1, 3.4],  [1.5, 2.4], [1.9, 3.1],
+];
+
+function bellShape(bW, bH, pulse) {
+  // Build the bell as a smooth dome + wavy rim
+  // bW: half-width at rim, bH: height of dome above rim
+  // pulse: 0=relaxed, 1=contracted (wider & shorter)
+  const W2 = bW * (1 + pulse * 0.22);
+  const H2 = bH * (1 - pulse * 0.18);
+  return { W2, H2 };
+}
+
+function drawBell(bW, bH, pulse, t) {
+  const { W2, H2 } = bellShape(bW, bH, pulse);
+  const cp = H2 * 0.55; // bezier control point height
+
+  // --- Dome glow (outer aura) ---
+  ctx.save();
+  const aura = ctx.createRadialGradient(0, -H2 * 0.4, 0, 0, -H2 * 0.1, W2 * 1.4);
+  aura.addColorStop(0,   `rgba(120, 80, 220, ${0.08 + pulse * 0.05})`);
+  aura.addColorStop(0.4, `rgba(70, 40, 160, ${0.04 + pulse * 0.02})`);
+  aura.addColorStop(1,   'rgba(0,0,0,0)');
+  ctx.beginPath();
+  ctx.ellipse(0, -H2 * 0.3, W2 * 1.4, H2 * 1.2, 0, 0, Math.PI * 2);
+  ctx.fillStyle = aura;
+  ctx.fill();
+  ctx.restore();
+
+  // --- Bell fill ---
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-W2, 0);
+  ctx.bezierCurveTo(-W2, -cp, -W2 * 0.5, -H2, 0, -H2);
+  ctx.bezierCurveTo( W2 * 0.5, -H2,  W2, -cp,  W2, 0);
+  ctx.closePath();
+
+  const grad = ctx.createRadialGradient(0, -H2 * 0.55, 0, 0, -H2 * 0.1, W2);
+  grad.addColorStop(0,   `rgba(190, 150, 255, ${0.72 + pulse * 0.12})`);
+  grad.addColorStop(0.35,`rgba(110, 70, 200, ${0.55 + pulse * 0.08})`);
+  grad.addColorStop(0.7, `rgba(60, 30, 140, 0.45)`);
+  grad.addColorStop(1,   `rgba(30, 10, 80, 0.30)`);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+
+  // --- Bell edge ---
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-W2, 0);
+  ctx.bezierCurveTo(-W2, -cp, -W2 * 0.5, -H2, 0, -H2);
+  ctx.bezierCurveTo( W2 * 0.5, -H2,  W2, -cp,  W2, 0);
+  ctx.strokeStyle = `rgba(200, 170, 255, ${0.45 + pulse * 0.15})`;
+  ctx.lineWidth = 1.4;
+  ctx.shadowBlur = 8;
+  ctx.shadowColor = 'rgba(160, 120, 255, 0.5)';
+  ctx.stroke();
+  ctx.restore();
+
+  // --- Rim fringe (the skirt edge, which undulates) ---
+  ctx.save();
+  ctx.beginPath();
+  const rimSegs = 24;
+  for (let i = 0; i <= rimSegs; i++) {
+    const a = (i / rimSegs) * Math.PI; // 0..PI (left to right)
+    const rx = -W2 * Math.cos(a);
+    const ry = Math.sin(a * 2.5 + t * 1.8) * W2 * 0.045;
+    if (i === 0) ctx.moveTo(rx, ry);
+    else ctx.lineTo(rx, ry);
+  }
+  ctx.strokeStyle = `rgba(180, 150, 255, ${0.30 + pulse * 0.1})`;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+
+  // --- Inner radial lines (muscle bands) ---
+  ctx.save();
+  ctx.globalAlpha = 0.18 + pulse * 0.08;
+  const bands = 10;
+  for (let i = 0; i < bands; i++) {
+    const a = (i / bands) * Math.PI;
+    const bx = -W2 * Math.cos(a) * 0.95;
+    const by = 0;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(0, -H2 * (0.6 + (i % 3) * 0.08));
+    ctx.strokeStyle = 'rgba(200, 170, 255, 0.5)';
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // --- Highlight (bioluminescent spot) ---
+  ctx.save();
+  const hx = W2 * 0.28, hy = -H2 * 0.65;
+  const hGrad = ctx.createRadialGradient(hx, hy, 0, hx, hy, W2 * 0.22);
+  hGrad.addColorStop(0, `rgba(230, 210, 255, ${0.25 + pulse * 0.12})`);
+  hGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = hGrad;
+  ctx.beginPath();
+  ctx.ellipse(hx, hy, W2 * 0.22, H2 * 0.12, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawOralArms(bW, bH, pulse, t) {
+  // 4 oral arms hanging from center, wavy
+  const arms = 4;
+  const baseLen = bH * 1.2;
+  ctx.save();
+  for (let i = 0; i < arms; i++) {
+    const ax0 = (i - (arms - 1) / 2) * bW * 0.22;
+    const len  = baseLen * (1 + (i % 2) * 0.3);
+    const segs = 10;
+
+    ctx.beginPath();
+    ctx.moveTo(ax0, 0);
+    for (let j = 1; j <= segs; j++) {
+      const frac = j / segs;
+      const nx = ax0 + Math.sin(t * 1.4 + i * 1.3 + frac * Math.PI * 1.8) * bW * 0.07;
+      const ny = frac * len;
+      ctx.lineTo(nx, ny);
+    }
+    const alpha = 0.35 - i * 0.02;
+    ctx.strokeStyle = `rgba(140, 180, 255, ${alpha})`;
+    ctx.lineWidth = 1.6 - i * 0.15;
+    ctx.shadowBlur = 5;
+    ctx.shadowColor = 'rgba(100, 150, 255, 0.3)';
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawTentacle(bW, bH, phaseOff, lenMult, t, trailX, trailY) {
+  // Position on the rim: use the angle along the base
+  // We'll spread tentacles across the full underside of the rim
+  const idx    = TENTACLES.findIndex(t2 => t2[0] === phaseOff);
+  const spread = idx / (TENTACLES.length - 1); // 0..1
+  const rimA   = spread * Math.PI; // 0..PI
+  const rx0    = -bW * Math.cos(rimA) * 0.92;
+  const ry0    = Math.sin(rimA) * bW * 0.04;
+
+  const length = bH * lenMult;
+  const segs   = 14;
+  const freq   = 1.1;
+  const amp    = length * 0.11;
+
+  ctx.beginPath();
+  ctx.moveTo(rx0, ry0);
+
+  for (let j = 1; j <= segs; j++) {
+    const frac = j / segs;
+    // Traveling wave down the tentacle (from top)
+    const wave = Math.sin(t * freq + phaseOff - frac * Math.PI * 2.2) * amp * (1 - frac * 0.25);
+    // Trail offset (tentacles lag behind motion direction)
+    const nx = rx0 + wave + trailX * frac * 0.6;
+    const ny = ry0 + frac * length + trailY * frac * 0.3;
+    ctx.lineTo(nx, ny);
+  }
+
+  const alpha = 0.52 - spread * 0.08;
+  ctx.strokeStyle = `rgba(60, 210, 220, ${alpha})`;
+  ctx.lineWidth   = 1.1;
+  ctx.shadowBlur  = 7;
+  ctx.shadowColor = 'rgba(60, 200, 210, 0.35)';
+  ctx.stroke();
+}
+
+function drawJellyfish(x, y, t, vx, vy) {
+  const bW = BASE();
+  const bH = bW * 0.9;
+
+  // Pulse phase: 0.5 Hz (one full pulse every 2 seconds)
+  const pPhase = t * 0.5 * 2 * Math.PI;
+  const pulse  = (Math.sin(pPhase) + 1) / 2; // 0=relaxed, 1=contracted
+
+  // Trail direction (tentacles lag behind)
+  const speed = Math.sqrt(vx * vx + vy * vy);
+  const trailX = speed > 0.01 ? (-vx / speed) * bW * 0.35 : 0;
+  const trailY = speed > 0.01 ? (-vy / speed) * bH * 0.15 : 0;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Slight tilt toward movement direction
+  const tilt = vx * 0.08;
+  ctx.rotate(tilt);
+
+  // Tentacles first (behind bell)
+  for (const [phaseOff, lenMult] of TENTACLES) {
+    drawTentacle(bW, bH, phaseOff, lenMult, t, trailX, trailY);
+  }
+
+  // Oral arms
+  drawOralArms(bW, bH, pulse, t);
+
+  // Bell (on top)
+  drawBell(bW, bH, pulse, t);
+
+  ctx.restore();
+}
+
+// ── Render loop ───────────────────────────────────────────────────
+function render() {
+  // Deep water fade (creates trail / depth)
+  ctx.fillStyle = 'rgba(1, 2, 9, 0.14)';
+  ctx.fillRect(0, 0, W, H);
+
+  // Update position
+  jelly.t += 1 / 60;
+
+  // Gentle velocity wobble (organism motion)
+  jelly.vx += (Math.random() - 0.5) * 0.008;
+  jelly.vy += (Math.random() - 0.5) * 0.005;
+  // Slow gravitational pull (jellyfish tend to drift slightly downward when relaxed)
+  jelly.vy += 0.001;
+
+  // Speed cap
+  const spd = Math.sqrt(jelly.vx * jelly.vx + jelly.vy * jelly.vy);
+  const maxSpd = 0.65;
+  if (spd > maxSpd) {
+    jelly.vx = (jelly.vx / spd) * maxSpd;
+    jelly.vy = (jelly.vy / spd) * maxSpd;
+  }
+
+  jelly.x += jelly.vx;
+  jelly.y += jelly.vy;
+
+  // Soft boundary reflection
+  const bW = BASE();
+  const bH = bW * 0.9;
+  const mx = bW * 1.3;          // horizontal margin (bell width)
+  const myTop = bH * 1.3;       // top margin (bell height)
+  const myBot = bH * 3.9;       // bottom margin (longest tentacle)
+
+  if (jelly.x < mx && jelly.vx < 0) {
+    jelly.vx = Math.abs(jelly.vx) * (0.7 + Math.random() * 0.3) + 0.08;
+  }
+  if (jelly.x > W - mx && jelly.vx > 0) {
+    jelly.vx = -(Math.abs(jelly.vx) * (0.7 + Math.random() * 0.3) + 0.08);
+  }
+  if (jelly.y < myTop && jelly.vy < 0) {
+    jelly.vy = Math.abs(jelly.vy) * (0.6 + Math.random() * 0.3);
+  }
+  if (jelly.y > H - myBot && jelly.vy > 0) {
+    jelly.vy = -(Math.abs(jelly.vy) * (0.6 + Math.random() * 0.3) + 0.1);
+  }
+
+  // Draw
+  ctx.save();
+  ctx.shadowBlur = 0;
+  drawJellyfish(jelly.x, jelly.y, jelly.t, jelly.vx, jelly.vy);
+  ctx.restore();
+
+  requestAnimationFrame(render);
+}
+
+render();
+</script>
+</body>
+</html>

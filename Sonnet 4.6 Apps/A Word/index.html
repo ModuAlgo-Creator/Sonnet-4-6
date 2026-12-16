@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Word — Claude Sonnet 4.6</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0c0c0e;
+    --text: #ddd8d0;
+    --text-dim: #5c5852;
+    --accent: #9a9490;
+    --rule: #2a2826;
+    --label: #4e4a46;
+    --fade: 0.5s;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 60px 24px 80px;
+  }
+
+  .s46-mark {
+    position: fixed; top: 18px; left: 18px;
+    opacity: 0.28; pointer-events: none;
+  }
+
+  #nav {
+    position: fixed; top: 18px; right: 18px;
+    display: flex; gap: 10px; align-items: center;
+  }
+
+  .nav-btn {
+    background: none; border: none;
+    color: var(--text-dim); font-size: 1.1rem;
+    cursor: pointer; padding: 4px 8px;
+    transition: color 0.2s; font-family: Georgia, serif;
+  }
+  .nav-btn:hover { color: var(--text); }
+
+  #counter {
+    font-size: 0.7rem; color: var(--text-dim);
+    letter-spacing: 0.1em;
+    font-family: -apple-system, Helvetica, sans-serif;
+    padding: 4px 0;
+  }
+
+  #page {
+    max-width: 540px; width: 100%;
+    opacity: 1; transition: opacity var(--fade) ease;
+  }
+  #page.fading { opacity: 0; }
+
+  /* THE WORD */
+  #the-word {
+    font-size: clamp(2.4rem, 7vw, 4rem);
+    font-style: italic;
+    color: var(--text);
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+    margin-bottom: 0.25rem;
+  }
+
+  #pronunciation {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    font-style: normal;
+    font-family: -apple-system, Helvetica, sans-serif;
+    letter-spacing: 0.05em;
+    margin-bottom: 2.6rem;
+  }
+
+  hr {
+    border: none;
+    border-top: 1px solid var(--rule);
+    margin: 2.2rem 0;
+  }
+
+  /* ETYMOLOGY */
+  .etymology-label {
+    font-family: -apple-system, Helvetica, sans-serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--label);
+    margin-bottom: 1.6rem;
+  }
+
+  .chain {
+    position: relative;
+    padding-left: 1.6rem;
+  }
+
+  .chain::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 8px; bottom: 36px;
+    width: 1px;
+    background: rgba(221,216,208,0.09);
+  }
+
+  .chain-node {
+    margin-bottom: 1.75rem;
+    position: relative;
+  }
+
+  .chain-node::before {
+    content: '';
+    position: absolute;
+    left: -1.6rem; top: 10px;
+    width: 7px; height: 1px;
+    background: rgba(221,216,208,0.16);
+  }
+
+  .chain-form {
+    display: block;
+    font-style: italic;
+    font-family: Georgia, serif;
+    line-height: 1.2;
+  }
+
+  .chain-gloss {
+    display: block;
+    font-style: italic;
+    font-family: Georgia, serif;
+    font-size: 0.84rem;
+    color: var(--text-dim);
+    margin-top: 0.1rem;
+  }
+
+  .chain-lang {
+    display: block;
+    font-family: -apple-system, Helvetica, sans-serif;
+    font-size: 0.58rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--label);
+    margin-top: 0.3rem;
+  }
+
+  .root-note {
+    font-style: italic;
+    color: var(--text-dim);
+    font-size: 0.88rem;
+    line-height: 1.65;
+    padding-left: 1.6rem;
+    margin-top: -0.2rem;
+    margin-bottom: 0.4rem;
+  }
+
+  /* NEIGHBORS */
+  .neighbors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.3rem;
+  }
+
+  .neighbor {
+    font-size: 0.95rem;
+    color: var(--accent);
+    font-style: italic;
+  }
+
+  /* CONTENT */
+  .section { margin-bottom: 1.8rem; }
+
+  .section-head {
+    display: block;
+    font-style: italic;
+    font-size: 0.88rem;
+    color: var(--accent);
+    margin-bottom: 0.8rem;
+    letter-spacing: 0.01em;
+  }
+
+  .section-body {
+    font-size: 1rem;
+    line-height: 1.84;
+    color: var(--text);
+  }
+
+  /* TEXTAREA */
+  #yourWordField {
+    width: 100%;
+    background: transparent; border: none;
+    border-bottom: 1px solid var(--rule);
+    color: var(--text-dim);
+    font-family: Georgia, serif;
+    font-size: 1rem; font-style: italic;
+    line-height: 1.75; resize: none; outline: none;
+    padding: 6px 0;
+    transition: border-color 0.2s;
+  }
+  #yourWordField::placeholder { color: rgba(255,255,255,0.06); }
+  #yourWordField:focus { border-bottom-color: var(--accent); }
+
+  #hint {
+    position: fixed; bottom: 22px;
+    left: 50%; transform: translateX(-50%);
+    font-size: 0.7rem; color: var(--text-dim);
+    letter-spacing: 0.1em;
+    font-family: -apple-system, Helvetica, sans-serif;
+    white-space: nowrap; opacity: 0;
+    transition: opacity 1s ease;
+  }
+  #hint.show { opacity: 1; }
+
+  @media (max-width: 540px) {
+    body { padding: 50px 18px 70px; }
+    #the-word { font-size: 2.4rem; }
+  }
+</style>
+</head>
+<body>
+
+<svg class="s46-mark" width="48" height="22" viewBox="0 0 48 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M2 11 Q6 3 10 11 Q14 19 18 11 Q22 3 26 11" stroke="#ddd8d0" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+  <text x="30" y="15.5" font-family="Georgia,serif" font-size="10" fill="#ddd8d0">4.6</text>
+</svg>
+
+<a href="../index.html" style="position:fixed;top:14px;left:84px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+
+<div id="nav">
+  <button class="nav-btn" id="btn-prev" aria-label="Previous word">&#8592;</button>
+  <span id="counter">1 / 18</span>
+  <button class="nav-btn" id="btn-next" aria-label="Next word">&#8594;</button>
+</div>
+
+<div id="page">
+  <div id="the-word"></div>
+  <div id="pronunciation"></div>
+
+  <div class="etymology-label">Etymology</div>
+  <div class="chain" id="chain"></div>
+  <div class="root-note" id="root-note"></div>
+
+  <hr>
+
+  <div class="neighbors" id="neighbors"></div>
+
+  <hr>
+
+  <div class="section">
+    <span class="section-head">What it carries</span>
+    <div class="section-body" id="carries"></div>
+  </div>
+  <div class="section">
+    <span class="section-head">What it can't say</span>
+    <div class="section-body" id="cannot"></div>
+  </div>
+
+  <hr>
+
+  <div class="section">
+    <span class="section-head">What it means to you</span>
+    <textarea id="yourWordField" placeholder="…" rows="2"></textarea>
+  </div>
+</div>
+
+<div id="hint">← → to move between words</div>
+
+<script>
+const DEPTH_OPACITY = [0.88, 0.62, 0.42, 0.30];
+const DEPTH_SIZE    = ['1.35rem', '1.15rem', '1.0rem', '0.9rem'];
+
+const words = [
+  {
+    word: "grief",
+    pron: "grēf",
+    chain: [
+      { form: "grever",  lang: "Old French",  gloss: "to burden" },
+      { form: "gravare", lang: "Latin",        gloss: "to make heavy" },
+      { form: "gravis",  lang: "Latin root",   gloss: "heavy" }
+    ],
+    root_note: "The heaviness was always in it.",
+    neighbors: ["sorrow", "mourning", "loss", "sadness", "bereavement", "anguish"],
+    carries: "Grief is etymologically a weight, not a feeling — something pressing down on you. This is different from sorrow, which is an interior state; grief happens to the body. The word preserves something true: grief has a physical location, often in the chest, that sorrow does not necessarily have.",
+    cannot: "Grief can't say when it ends. The language has no word for the moment grief changes into something else — not stops, but becomes different. We call it \"healing\" or \"moving on,\" but those words miss the experience of grief persisting as a changed thing rather than leaving."
+  },
+  {
+    word: "wonder",
+    pron: "ˈwən-dər",
+    chain: [
+      { form: "wundor", lang: "Old English",      gloss: "miracle, marvel, something strange" },
+      { form: "wuntar", lang: "Old High German",  gloss: "something that provokes amazement" }
+    ],
+    root_note: "The feeling and the cause merged into one word.",
+    neighbors: ["awe", "amazement", "astonishment", "curiosity", "marvel"],
+    carries: "Wonder is productive. You wonder about things — it has direction, an object, an implied question. This is different from awe, which is receptive and can stop you entirely. Wonder keeps you moving toward its object. The word preserves this reaching quality that awe doesn't have.",
+    cannot: "Wonder can't say whether the thing being wondered at deserves it. A person can wonder at something that turns out to be ordinary — wonder doesn't evaluate its object. The word needs a companion for this: wonder that survived examination, wonder that held up. We don't have that word."
+  },
+  {
+    word: "still",
+    pron: "stil",
+    chain: [
+      { form: "stille", lang: "Old English",      gloss: "calm, motionless, silent" },
+      { form: "stilli", lang: "Old High German",  gloss: "motionless" }
+    ],
+    root_note: "The sense of continuing up to now developed in a word already about not moving.",
+    neighbors: ["quiet", "motionless", "calm", "yet", "nevertheless", "even now"],
+    carries: "Still has two meanings that are not quite separate: motionless, and continuing. She is still here can mean she hasn't moved or she hasn't left. This ambiguity isn't a flaw — the two meanings feel related. Something that persists is also, in a sense, not moving. The word holds both.",
+    cannot: "Still can't say whether the continuation is chosen or just happening. She is still here doesn't tell you if she stayed or simply didn't go. English has no single word for chosen continuation — for staying that required a decision — as distinct from inertial continuation. This distinction matters."
+  },
+  {
+    word: "threshold",
+    pron: "ˈthresh-ˌhōld",
+    chain: [
+      { form: "therscold", lang: "Old English", gloss: "flat stone at a door, or threshing place" }
+    ],
+    root_note: "The domestic origin migrated entirely into metaphor.",
+    neighbors: ["boundary", "edge", "entrance", "limit", "doorway", "brink"],
+    carries: "Threshold implies crossing — not just a line but a place of transition, and usually a small one. A boundary can be vast; a threshold is intimate. The word also carries directionality: you don't just stand at a threshold, you approach and cross it. The movement is built in.",
+    cannot: "Threshold can't say what waits on the other side. It describes the structure of the moment of change without describing the change itself. We also lack a word for the feeling of being at a threshold and not knowing whether to cross — the specific suspension of that moment. We call it hesitation, but that's the response, not the state."
+  },
+  {
+    word: "approximate",
+    pron: "ə-ˈpräk-sə-mət",
+    chain: [
+      { form: "approximare",  lang: "Latin",       gloss: "to come near" },
+      { form: "ad + proximus", lang: "Latin roots", gloss: "to + nearest" }
+    ],
+    root_note: "The word is literally about nearness to something.",
+    neighbors: ["close", "rough", "estimated", "near", "about", "imprecise"],
+    carries: "Approximate always implies a target — you're approximating something. This distinguishes it from rough or estimated, which describe a quality of the result without implying what it's supposed to match. An approximation is in relationship to an ideal. You can't approximate without something to approximate toward.",
+    cannot: "Approximate can't say how close is close enough. This is not a gap in the word but a genuine open question it surfaces: for any approximation, the threshold of acceptability is external to the word. We've imported this problem into mathematics (epsilon-delta definitions) and into daily life we mostly ignore it."
+  },
+  {
+    word: "almost",
+    pron: "ˈȯl-ˌmōst",
+    chain: [
+      { form: "eall mæst", lang: "Old English", gloss: "all most, the greatest part" }
+    ],
+    root_note: "The sense narrowed from nearly all to very nearly.",
+    neighbors: ["nearly", "practically", "not quite", "just short of", "barely"],
+    carries: "Almost is about proximity to something that didn't happen. It carries a shade of disappointment or relief that nearly doesn't have. She nearly died and she almost died mean the same thing factually; almost carries more weight, more of the closeness of it. The word is emotionally loaded in a way its synonyms aren't.",
+    cannot: "Almost can't say whether the gap was large or small. I almost finished could mean one sentence away or one hour away. The word preserves the fact of incompleteness but loses the measure of it. We have no word for \"almost, and the gap was tiny\" versus \"almost, and the gap was substantial.\""
+  },
+  {
+    word: "patient",
+    pron: "ˈpā-shənt",
+    chain: [
+      { form: "patientem", lang: "Latin",       gloss: "one who suffers, one who endures" },
+      { form: "pati",      lang: "Latin root",  gloss: "to suffer, to endure" }
+    ],
+    root_note: "Both the medical patient and the patient person come from this root.",
+    neighbors: ["calm", "forbearing", "enduring", "long-suffering", "uncomplaining", "waiting"],
+    carries: "Patience is etymologically suffering. When we call someone patient we are saying they are enduring something — not that they are undisturbed. The word is honest about this: a patient person is not someone for whom the wait is easy, but someone who bears it. The appearance of calm and the experience underneath need not match.",
+    cannot: "Patient can't say how long. We have no word for patience that has lasted too long — that has begun to look like resignation or defeat. We call that stoicism, or we call it giving up, but we don't have a word for the liminal state between them: still enduring, but changed by the enduring."
+  },
+  {
+    word: "earnest",
+    pron: "ˈər-nəst",
+    chain: [
+      { form: "eornost", lang: "Old English",      gloss: "vigor, gravity, seriousness" },
+      { form: "ernust",  lang: "Old High German",  gloss: "vigor combined with weight" }
+    ],
+    root_note: "Effort with weight — both elements were always in it.",
+    neighbors: ["sincere", "serious", "genuine", "intent", "wholehearted", "grave"],
+    carries: "Earnest holds seriousness and trying simultaneously, which its neighbors don't. Sincere is about truth-telling; serious is about manner; genuine is about origin. Earnest is about the quality of effort — someone earnest is working hard at being true. It's the word for people who mean it, in a way that sincere doesn't quite capture.",
+    cannot: "Earnest can't say whether the earnestness is warranted. Someone can be earnest about something that doesn't deserve it — earnestness is a quality of the person's engagement, not an assessment of the object. This creates a gap the language doesn't fill: earnestness that recognizes it might be misplaced, or that continues in spite of doubt."
+  },
+  {
+    word: "grasp",
+    pron: "grasp",
+    chain: [
+      { form: "graspen", lang: "Middle English", gloss: "to grip" },
+      { form: "grapsen", lang: "Low German",     gloss: "to seize, to grope" }
+    ],
+    root_note: "The physical sense comes first; understanding arrives centuries later.",
+    neighbors: ["grip", "hold", "seize", "understand", "comprehend", "apprehend"],
+    carries: "Grasp makes the metaphor of understanding as holding explicit. What is interesting is that this metaphor may not be purely metaphorical — some researchers argue there is real spatial processing involved in certain kinds of understanding. The two meanings may not be unrelated: comprehending a concept and gripping an object may engage similar cognitive structures.",
+    cannot: "Grasp can't say what happens when understanding slips. We have lose one's grasp, but no word for the specific experience of having understood something and then finding it gone — not forgotten but suddenly ungraspable, as if the grip simply opened. The word names the having; we have only phrases for the losing."
+  },
+  {
+    word: "sudden",
+    pron: "ˈsəd-ən",
+    chain: [
+      { form: "sodain",     lang: "Old French",  gloss: "unexpected" },
+      { form: "subitaneus", lang: "Latin",        gloss: "occurring without warning" },
+      { form: "subitus",    lang: "Latin root",   gloss: "arriving from below, unlooked-for" }
+    ],
+    root_note: "The root is about expectation, not speed.",
+    neighbors: ["abrupt", "immediate", "unexpected", "swift", "instantaneous", "startling"],
+    carries: "Sudden is about expectation, not speed. This is a distinction the word preserves that its synonyms mostly lose. Something can be slow and still be sudden: a realization that grows over days can still arrive suddenly when it arrives. Something can be fast without being sudden: a train you've been watching approach is not sudden when it reaches you.",
+    cannot: "Sudden can't say whether the unpreparedness was avoidable. Something surprising you that you could have foreseen and something that was genuinely unforeseeable both qualify as sudden. The word merges these cases. We have blindsided for the former, but it carries accusation. We lack a neutral word for the genuinely unforeseeable sudden."
+  },
+  {
+    word: "tend",
+    pron: "tend",
+    chain: [
+      { form: "tendere", lang: "Latin", gloss: "to stretch, to extend, to aim at" }
+    ],
+    root_note: "To care for and to incline toward are both forms of reaching.",
+    neighbors: ["care for", "incline toward", "lean", "nurse", "cultivate", "gravitate"],
+    carries: "Tending implies attention and direction simultaneously. When you tend something, you attend to it repeatedly over time — the word has duration built in. When you tend toward something, you're oriented by an inclination you may not have chosen. In both cases there is reaching: toward the thing cared for, toward the direction of lean.",
+    cannot: "Tend can't say whether the inclination is conscious. She tends to arrive late doesn't tell you if she knows this about herself, intends it, or is completely unaware. The word describes a pattern without locating it in awareness. We have no word for a tendency you've recognized and taken responsibility for — that is a different thing from an unexamined one."
+  },
+  {
+    word: "genuine",
+    pron: "ˈjen-yə-wən",
+    chain: [
+      { form: "genuinus", lang: "Latin",      gloss: "native, innate" },
+      { form: "gignere",  lang: "Latin root", gloss: "to beget, to bring into being" }
+    ],
+    root_note: "Authenticity as a matter of origin and recognition.",
+    neighbors: ["authentic", "real", "true", "sincere", "legitimate", "unfeigned"],
+    carries: "Genuine is about where something comes from. This is different from authentic (which is about being original, not copied) and sincere (which is about not performing). Something genuine came from the right source — not falsified, not substituted. The old knee story is probably folklore, but the idea of origin remains: a genuine thing can be traced back to what it claims to be.",
+    cannot: "Genuine can't say genuine to whom. What counts as the right origin depends on context: a genuine antique is old; a genuine feeling is unperformed; a genuine argument is not sophistry. The word needs a domain to anchor it. We use it as if it were self-sufficient, but it always borrows from context what it cannot carry on its own."
+  },
+  {
+    word: "alone",
+    pron: "ə-ˈlōn",
+    chain: [
+      { form: "al one", lang: "Middle English", gloss: "all one, entirely by oneself" }
+    ],
+    root_note: "The all-one construction is about completeness — the person as an unjoined unit.",
+    neighbors: ["solitary", "isolated", "singular", "unaccompanied", "lonely", "by oneself"],
+    carries: "Alone has no inherent emotional valence. This is unusual: its neighbors are almost all colored — solitary suggests preference, isolated suggests constraint, lonely is sad by definition. Alone is neutral. You can be happily alone or miserably alone; the word doesn't decide. It describes a structural fact about presence, not a judgment about whether that fact is good.",
+    cannot: "Alone can't say whether the aloneness is chosen. The word doesn't distinguish solitude (chosen) from isolation (imposed) from simply being by oneself without it being particularly significant. This is a real gap: the experience of chosen alone-ness and unchosen alone-ness are genuinely different. We mostly navigate it by adding words (alone by choice) rather than by having the word."
+  },
+  {
+    word: "hesitate",
+    pron: "ˈhe-zə-ˌtāt",
+    chain: [
+      { form: "haesitare", lang: "Latin",       gloss: "to stick fast, to get stuck" },
+      { form: "haerere",   lang: "Latin root",  gloss: "to stick, to cling" }
+    ],
+    root_note: "Hesitation is etymologically being stuck — not choosing to pause but being unable to move.",
+    neighbors: ["pause", "waver", "falter", "delay", "hang back", "hold back"],
+    carries: "Hesitation preserves the sticking quality its synonyms lose. Pause is neutral and can be chosen; waver is about shifting; delay is about time. Hesitate has a quality of being held in place — not by external force but by internal suspension. The word knows something about the texture of the experience that the others don't.",
+    cannot: "Hesitate can't say what is holding you. The word describes the state without naming the cause: fear, uncertainty, competing obligations, the sense that something is wrong. All produce the same hesitation. We mostly add explanation (hesitated out of fear), but the word itself is agnostic. This is part of its honesty — it describes the effect before the cause is understood."
+  },
+  {
+    word: "precise",
+    pron: "pri-ˈsīs",
+    chain: [
+      { form: "praecisus",    lang: "Latin",       gloss: "cut short" },
+      { form: "prae + caedere", lang: "Latin roots", gloss: "before + to cut" }
+    ],
+    root_note: "Precision is subtractive — you arrive at it by removing what wasn't necessary.",
+    neighbors: ["exact", "accurate", "specific", "definite", "correct", "particular"],
+    carries: "Precise is about cutting away. Its synonyms are mostly about hitting a target: accurate means you reached the right answer, exact means there is no discrepancy. Precise means you removed what wasn't necessary. This is different: a precise statement is one from which everything removable has been removed. The word knows something about how you get there.",
+    cannot: "Precise can't say precise enough for what. Precision is always relative to a context that determines how much cutting is required. A precise recipe and a precise measurement and a precise legal argument require different amounts of precision. The word doesn't carry this — it borrows its meaning from wherever it lands. We call things precise without asking: for which purposes?"
+  },
+  {
+    word: "remember",
+    pron: "ri-ˈmem-bər",
+    chain: [
+      { form: "remembrer",   lang: "Old French",  gloss: "to recall to mind" },
+      { form: "rememorari",  lang: "Latin",        gloss: "to be mindful again" },
+      { form: "re + memorari", lang: "Latin roots", gloss: "again + to be mindful" }
+    ],
+    root_note: "The re- is structural: memory is a making-again each time.",
+    neighbors: ["recall", "recollect", "think of", "retain", "call to mind"],
+    carries: "The re- in remember is not trivial. Memory is not retrieval — you don't get back the experience, you reconstruct it. Every act of remembering is also an act of making. The word knows this in its structure: you are doing the memory-making again each time. Research on memory points the same way: recall can change what it retrieves.",
+    cannot: "Remember can't say how much of what you remember is what actually happened. The word describes a process and implies it's reliable — if you remember something, it carries the feeling of truth. But the feeling of truth and truth are not the same, and remember has no way to signal the difference from inside. Misremembering feels exactly like remembering."
+  },
+  {
+    word: "between",
+    pron: "bi-ˈtwēn",
+    chain: [
+      { form: "betweonum",   lang: "Old English",       gloss: "in the space separating two things" },
+      { form: "be + tweonum", lang: "Old English roots", gloss: "by + two each" }
+    ],
+    root_note: "The duality is etymologically essential — the word cannot exist with one.",
+    neighbors: ["among", "amid", "within", "in the middle of", "separating"],
+    carries: "Between suits things seen one by one; among suits a mass or crowd. You stand between two people; you stand among a crowd. This distinction preserves a geometrical truth about individually identified items versus an undifferentiated group. Between implies a specific topology: items in a defined relationship to each other. Among is indefinitely many, without that structure.",
+    cannot: "Between can't name the space itself, only the relationship. The gap between two things — the in-between, the interval — has to be described with phrases rather than a word. We have interval, gap, interstitial, but none of them carry the same specificity as between. The space that between defines has no short name of its own."
+  },
+  {
+    word: "yield",
+    pron: "yēld",
+    chain: [
+      { form: "gieldan", lang: "Old English", gloss: "to pay, to give" }
+    ],
+    root_note: "To give way and to bring forth are, the word suggests, the same thing.",
+    neighbors: ["give way", "concede", "surrender", "produce", "generate", "bear"],
+    carries: "Yield contains its two meanings without contradiction: to give way and to bring forth are both acts of giving. A field that yields a harvest gives from itself; a person who yields to an argument gives ground. The word holds this unity that the synonyms split between them. Something that gives and something that surrenders are, the word suggests, doing the same thing.",
+    cannot: "Yield can't say whether the giving is loss or gift. Giving way can be defeat or generosity — the experience is completely different, and yield doesn't carry the distinction. She yielded the argument might mean she was overpowered or she chose to let it go. The word is agnostic about whether the giving matters or costs."
+  }
+];
+
+let idx = 0;
+
+const pageEl      = document.getElementById('page');
+const wordEl      = document.getElementById('the-word');
+const pronEl      = document.getElementById('pronunciation');
+const chainEl     = document.getElementById('chain');
+const rootNoteEl  = document.getElementById('root-note');
+const neighborsEl = document.getElementById('neighbors');
+const carriesEl   = document.getElementById('carries');
+const cannotEl    = document.getElementById('cannot');
+const counterEl   = document.getElementById('counter');
+const hintEl      = document.getElementById('hint');
+
+function render(i) {
+  const w = words[i];
+
+  wordEl.textContent = w.word;
+  pronEl.textContent = w.pron;
+
+  chainEl.innerHTML = w.chain.map((node, d) => {
+    const di = Math.min(d, 3);
+    return `<div class="chain-node">
+      <span class="chain-form" style="font-size:${DEPTH_SIZE[di]};opacity:${DEPTH_OPACITY[di]}">${node.form}</span>
+      <span class="chain-gloss" style="opacity:${(DEPTH_OPACITY[di] * 0.72).toFixed(2)}">${node.gloss}</span>
+      <span class="chain-lang">${node.lang}</span>
+    </div>`;
+  }).join('');
+
+  rootNoteEl.textContent = w.root_note;
+
+  neighborsEl.innerHTML = w.neighbors
+    .map(n => `<span class="neighbor">${n}</span>`).join('');
+
+  carriesEl.textContent = w.carries;
+  cannotEl.textContent  = w.cannot;
+  counterEl.textContent = `${i + 1} / ${words.length}`;
+}
+
+const yourWordField = document.getElementById('yourWordField');
+
+function go(dir) {
+  pageEl.classList.add('fading');
+  setTimeout(() => {
+    idx = (idx + dir + words.length) % words.length;
+    render(idx);
+    yourWordField.value = '';
+    pageEl.classList.remove('fading');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, 500);
+}
+
+document.getElementById('btn-prev').addEventListener('click', e => { e.stopPropagation(); go(-1); });
+document.getElementById('btn-next').addEventListener('click', e => { e.stopPropagation(); go(1); });
+
+document.addEventListener('keydown', e => {
+  if (document.activeElement === yourWordField) return;
+  if (e.code === 'ArrowRight') go(1);
+  if (e.code === 'ArrowLeft')  go(-1);
+});
+
+setTimeout(() => {
+  hintEl.classList.add('show');
+  setTimeout(() => hintEl.classList.remove('show'), 4000);
+}, 1200);
+
+render(0);
+</script>
+</body>
+</html>

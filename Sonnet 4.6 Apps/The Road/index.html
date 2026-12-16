@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Road — Sonnet 4.6</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #000; overflow: hidden; touch-action: none; user-select: none; }
+    canvas { display: block; position: fixed; top: 0; left: 0; }
+    .back  { position: fixed; top: 14px; left: 16px;
+             font: 11px Georgia, serif; color: rgba(255,255,255,.18);
+             text-decoration: none; letter-spacing: .05em; z-index: 10; }
+    .back:hover { color: rgba(255,255,255,.45); }
+    .title { position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+             font: 11px Georgia, serif; color: rgba(255,255,255,.14);
+             letter-spacing: .15em; text-transform: uppercase;
+             z-index: 10; pointer-events: none; }
+    .caption { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+               font: italic 11px Georgia, serif; color: rgba(255,255,255,.18);
+               letter-spacing: .04em; z-index: 10; pointer-events: none;
+               white-space: nowrap; }
+    .hint { position: fixed; bottom: 10px; right: 16px;
+            font: 10px 'Courier New', monospace; color: rgba(255,255,255,.12);
+            z-index: 10; pointer-events: none; }
+    .sig  { position: fixed; bottom: 24px; right: 16px;
+            font: 10px Georgia, serif; color: rgba(255,255,255,.1);
+            pointer-events: none; z-index: 10; }
+  </style>
+</head>
+<body>
+<a class="back" href="../index.html">← collection</a>
+<div class="title">The Road</div>
+<canvas id="cv"></canvas>
+<div class="caption">I wanted to know what was over the next hill.</div>
+<div class="hint">→ D  accelerate · ← A  brake · slow down to discover</div>
+<div class="sig">Sonnet 4.6</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   THE ROAD — App 32
+   Drive. The landscape keeps going.
+   Five biomes: prairie, desert, mountains, night, dawn.
+   No score. No end. Just: I wanted to know what was over the next hill.
+   Made in response to a workshop, a custom van, and a game controller
+   left on the workbench.
+═══════════════════════════════════════════════════════════════ */
+
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W, H;
+
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ── Terrain ───────────────────────────────────────────────────
+// Sum of sines → smooth, varied hills
+function terrain(wx) {
+  return (
+     55 * Math.sin(wx * 0.00075 + 1.3)
+   + 28 * Math.sin(wx * 0.00260 + 2.7)
+   + 12 * Math.sin(wx * 0.00820 + 0.5)
+   +  5 * Math.sin(wx * 0.02600 + 3.1)
+   +  2 * Math.sin(wx * 0.08000 + 1.8)
+  );
+}
+
+// ── Biomes ────────────────────────────────────────────────────
+const BIOME_LEN  = 2800;   // world units per biome
+const BLEND_LEN  = 500;    // blend zone at the end of each biome
+
+const BM = [
+  { name:'prairie',
+    skyT:[42,106,176],  skyB:[138,200,240],
+    gndF:[80,118,42],   gndL:[110,160,56],
+    mtn:[90,110,70],    mtnA:0.35,
+    obj:'trees',   spc:220, minH:38, maxH:72 },
+  { name:'desert',
+    skyT:[190,120,42],  skyB:[238,190,90],
+    gndF:[200,138,58],  gndL:[225,168,88],
+    mtn:[165,110,55],   mtnA:0.28,
+    obj:'desertmix', spc:260, minH:28, maxH:60 },
+  { name:'mountains',
+    skyT:[22,30,88],    skyB:[58,88,148],
+    gndF:[85,92,105],   gndL:[115,122,138],
+    mtn:[70,80,100],    mtnA:0.60,
+    obj:'pines',   spc:150, minH:48, maxH:95 },
+  { name:'night',
+    skyT:[0,4,14],      skyB:[6,10,28],
+    gndF:[28,36,44],    gndL:[44,52,60],
+    mtn:[18,22,36],     mtnA:0.80,
+    obj:'darktree', spc:185, minH:36, maxH:68 },
+  { name:'dawn',
+    skyT:[185,45,28],   skyB:[238,154,58],
+    gndF:[52,42,32],    gndL:[82,65,48],
+    mtn:[55,38,28],     mtnA:0.48,
+    obj:'silhouette', spc:175, minH:40, maxH:75 },
+];
+
+function biomeAt(wx) {
+  if (wx < 0) wx = 0;
+  const idx  = Math.floor(wx / BIOME_LEN);
+  const frac = (wx % BIOME_LEN) / BIOME_LEN;
+  const t    = Math.max(0, Math.min(1, (frac - (1 - BLEND_LEN/BIOME_LEN)) * BIOME_LEN/BLEND_LEN));
+  const A    = BM[idx % BM.length];
+  const B    = BM[(idx + 1) % BM.length];
+  return { A, B, t, name: t < 0.5 ? A.name : B.name };
+}
+
+function lerp3(a, b, t) {
+  return [a[0]+(b[0]-a[0])*t | 0, a[1]+(b[1]-a[1])*t | 0, a[2]+(b[2]-a[2])*t | 0];
+}
+function rgb(c)    { return `rgb(${c[0]},${c[1]},${c[2]})`; }
+function rgba(c,a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+
+// ── Seeded RNG ────────────────────────────────────────────────
+function rng(slot, salt) {
+  let s = ((slot * 7919) ^ (salt * 6271)) | 0;
+  s = Math.imul(s, 1664525) + 1013904223;
+  return ((s >>> 0) / 4294967296);
+}
+
+// ── Vehicle state ─────────────────────────────────────────────
+let vanX    = 100;   // world x position
+let vanVX   = 0;     // velocity (px/sec in world units)
+let wheelRot = 0;    // cumulative rotation for wheel spokes
+let camY    = 0;     // camera y offset (smooth)
+let dustTimer = 0;
+
+// ── Audio ──────────────────────────────────────────────────────
+let audioCtx = null, engineOsc = null, engineGain = null;
+let ambSource = null, ambFilter = null, ambGain = null;
+
+function initAudio() {
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  // Engine: soft sawtooth rumble
+  engineOsc = audioCtx.createOscillator();
+  engineOsc.type = 'sawtooth';
+  engineOsc.frequency.value = 55;
+  const dist = audioCtx.createWaveShaper();
+  const curve = new Float32Array(256);
+  for (let i=0; i<256; i++) { const x=i/128-1; curve[i]=x/(1+Math.abs(x)*0.8); }
+  dist.curve = curve;
+  engineGain = audioCtx.createGain();
+  engineGain.gain.value = 0;
+  engineOsc.connect(dist); dist.connect(engineGain); engineGain.connect(audioCtx.destination);
+  engineOsc.start();
+
+  // Ambient: white noise through bandpass — timbre changes by biome
+  const bufSize = Math.floor(audioCtx.sampleRate * 2);
+  const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+  const nd = noiseBuf.getChannelData(0);
+  for (let i=0; i<bufSize; i++) nd[i] = Math.random()*2-1;
+  ambSource = audioCtx.createBufferSource();
+  ambSource.buffer = noiseBuf; ambSource.loop = true;
+  ambFilter = audioCtx.createBiquadFilter();
+  ambFilter.type = 'bandpass'; ambFilter.frequency.value = 320; ambFilter.Q.value = 0.7;
+  ambGain = audioCtx.createGain(); ambGain.gain.value = 0;
+  ambSource.connect(ambFilter); ambFilter.connect(ambGain); ambGain.connect(audioCtx.destination);
+  ambSource.start();
+}
+
+// biome ambient: [freq, vol] for prairie, desert, mountains, night, dawn
+const AMB = [[320,0.025],[200,0.032],[900,0.040],[2800,0.012],[480,0.018]];
+
+function updateAudio(speed, biomeIdx, blendT) {
+  if (!audioCtx) return;
+  const absSpd = Math.abs(speed);
+  const t = audioCtx.currentTime;
+  // Engine pitch and volume
+  engineOsc.frequency.setTargetAtTime(55 + absSpd*0.18, t, 0.12);
+  engineGain.gain.setTargetAtTime(Math.min(0.065, 0.008 + absSpd*0.00018), t, 0.18);
+  // Ambient crossfade between biomes
+  const a = AMB[biomeIdx % 5], b = AMB[(biomeIdx+1) % 5];
+  ambFilter.frequency.setTargetAtTime(a[0]*(1-blendT)+b[0]*blendT, t, 0.6);
+  ambGain.gain.setTargetAtTime(a[1]*(1-blendT)+b[1]*blendT, t, 0.9);
+}
+
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.code] = true; initAudio(); });
+window.addEventListener('keyup',   e => { keys[e.code] = false; });
+window.addEventListener('blur',    () => { for (const k in keys) keys[k] = false; touching = false; });
+
+// Touch support
+let touchStartX = 0;
+let touching = false;
+window.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; touching = true; initAudio(); });
+window.addEventListener('touchend',   e => { touching = e.touches.length > 0; initAudio(); });
+document.addEventListener('visibilitychange', () => {
+  if (!audioCtx) return;
+  if (document.hidden) audioCtx.suspend(); else audioCtx.resume();
+});
+window.addEventListener('touchmove',  e => { touchStartX = e.touches[0].clientX; });
+
+// ── Dust particles ────────────────────────────────────────────
+const dust = [];
+function spawnDust(sx, sy) {
+  for (let i = 0; i < 2; i++) {
+    dust.push({
+      x: sx + (Math.random()-0.5)*6, y: sy,
+      vx: -(0.8+Math.random()*1.5) * Math.sign(vanVX),
+      vy: -(0.5+Math.random()*1.0),
+      life: 0.5 + Math.random()*0.4,
+      maxLife: 0,
+      r: 1.5 + Math.random()*2.5,
+    });
+    dust[dust.length-1].maxLife = dust[dust.length-1].life;
+  }
+}
+
+// ── Stars ─────────────────────────────────────────────────────
+const STARS = Array.from({length:70}, () => ({
+  x: Math.random(), y: Math.random()*0.6,
+  r: 0.5 + Math.random()*1.5,
+  twinkle: Math.random()*Math.PI*2,
+}));
+
+// ── Drawing helpers ───────────────────────────────────────────
+function rrect(x, y, w, h, r) {
+  if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+  else {
+    ctx.beginPath();
+    ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y);
+    ctx.arcTo(x+w,y,x+w,y+r,r); ctx.lineTo(x+w,y+h-r);
+    ctx.arcTo(x+w,y+h,x+w-r,y+h,r); ctx.lineTo(x+r,y+h);
+    ctx.arcTo(x,y+h,x,y+h-r,r); ctx.lineTo(x,y+r);
+    ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
+  }
+}
+
+// ── Van drawing ───────────────────────────────────────────────
+function drawVan(cx, cy, angle, nightW) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+
+  // Shadow
+  ctx.beginPath(); ctx.ellipse(2,3,52,7,0,0,Math.PI*2);
+  ctx.fillStyle='rgba(0,0,0,0.22)'; ctx.fill();
+
+  // === BODY (inference blue) ===
+  ctx.fillStyle = '#162840';
+  rrect(-50,-38,92,38,5); ctx.fill();
+
+  // Front slope
+  ctx.fillStyle = '#0e1e2e';
+  ctx.beginPath();
+  ctx.moveTo(42,0); ctx.lineTo(42,-38); ctx.lineTo(57,-20); ctx.lineTo(57,0);
+  ctx.closePath(); ctx.fill();
+
+  // === ROOF BOX (inference blue accent) ===
+  ctx.fillStyle = '#2a567e';
+  rrect(-40,-54,70,17,3); ctx.fill();
+
+  // Roof box ridge — lighter
+  ctx.fillStyle = '#3a6e9e';
+  ctx.beginPath();
+  ctx.moveTo(20,-54); ctx.lineTo(30,-68); ctx.lineTo(30,-54);
+  ctx.closePath(); ctx.fill();
+
+  // Roof ridge seam
+  ctx.strokeStyle='#1e4060'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(-38,-45); ctx.lineTo(30,-45); ctx.stroke();
+
+  // Roof rack bars
+  ctx.strokeStyle='#4a80b0'; ctx.lineWidth=1.5;
+  [-36,-24,-12].forEach(x => {
+    ctx.beginPath(); ctx.moveTo(x,-54); ctx.lineTo(x,-42); ctx.stroke();
+  });
+
+  // === ACCENT STRIPE (inference blue) ===
+  ctx.fillStyle = '#3a6898';
+  ctx.fillRect(-50,-16,92,7);
+
+  // === SIDE WINDOW (warm interior glow) ===
+  const wg = ctx.createLinearGradient(-22,-38,-22,-17);
+  wg.addColorStop(0,'rgba(255,175,65,0.90)');
+  wg.addColorStop(1,'rgba(240,130,38,0.75)');
+  ctx.fillStyle = wg;
+  rrect(-22,-38,44,21,3); ctx.fill();
+
+  // Interior: tiny plant
+  ctx.fillStyle='#2a5a1a'; ctx.fillRect(13,-24,2,7);
+  ctx.beginPath(); ctx.arc(14,-26,5,0,Math.PI*2);
+  ctx.fillStyle='#3a8028'; ctx.fill();
+  ctx.beginPath(); ctx.arc(10,-28,3,0,Math.PI*2);
+  ctx.fillStyle='#2a6020'; ctx.fill();
+
+  // String of lights (dots along window top)
+  for (let i=0;i<5;i++) {
+    ctx.beginPath(); ctx.arc(-18+i*8,-39,1.8,0,Math.PI*2);
+    ctx.fillStyle=`hsl(${20+i*25},90%,72%)`; ctx.fill();
+  }
+
+  // Window frame
+  ctx.strokeStyle='rgba(0,60,60,0.5)'; ctx.lineWidth=1.5;
+  rrect(-22,-38,44,21,3); ctx.stroke();
+
+  // === WINDSHIELD ===
+  const wsG = ctx.createLinearGradient(42,-38,56,-20);
+  wsG.addColorStop(0,'rgba(140,220,235,0.52)');
+  wsG.addColorStop(1,'rgba(90,185,215,0.32)');
+  ctx.fillStyle=wsG;
+  ctx.beginPath();
+  ctx.moveTo(42,-4); ctx.lineTo(42,-36); ctx.lineTo(56,-19); ctx.lineTo(56,-4);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(0,80,80,0.3)'; ctx.lineWidth=1; ctx.stroke();
+
+  // === LIGHTS ===
+  // Headlight — blends from 0.22 (day) to 0.5 (night)
+  const hla = 0.22 + 0.28 * nightW;
+  ctx.beginPath(); ctx.arc(56,-13,10,0,Math.PI*2);
+  ctx.fillStyle=`rgba(255,220,80,${hla})`; ctx.fill();
+  ctx.beginPath(); ctx.arc(56,-13,4,0,Math.PI*2);
+  ctx.fillStyle='#ffe090'; ctx.fill();
+
+  // Tail light
+  ctx.beginPath(); ctx.arc(-50,-14,3,0,Math.PI*2);
+  ctx.fillStyle='#ff4418'; ctx.fill();
+
+  ctx.restore();
+}
+
+function drawWheelAt(sx, sy, rot) {
+  const r = 15;
+  ctx.save(); ctx.translate(sx, sy);
+  // Tire
+  ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2);
+  ctx.fillStyle='#181818'; ctx.fill();
+  ctx.strokeStyle='#333340'; ctx.lineWidth=3; ctx.stroke();
+  // Rim
+  ctx.save(); ctx.rotate(rot);
+  ctx.beginPath(); ctx.arc(0,0,r*0.6,0,Math.PI*2);
+  ctx.fillStyle='#8a8a8a'; ctx.fill();
+  ctx.strokeStyle='#5a5a5a'; ctx.lineWidth=1.5;
+  for (let i=0;i<5;i++) {
+    const a=i/5*Math.PI*2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a)*r*0.18, Math.sin(a)*r*0.18);
+    ctx.lineTo(Math.cos(a)*r*0.52, Math.sin(a)*r*0.52);
+    ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(0,0,r*0.18,0,Math.PI*2);
+  ctx.fillStyle='#b89830'; ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+
+// ── Object drawing ────────────────────────────────────────────
+function drawTree(sx, sy, h, lc) {
+  // Trunk — tapered
+  ctx.fillStyle = '#3a2208';
+  ctx.beginPath();
+  ctx.moveTo(sx-2.5, sy); ctx.lineTo(sx+2.5, sy);
+  ctx.lineTo(sx+1.5, sy-h*0.38); ctx.lineTo(sx-1.5, sy-h*0.38);
+  ctx.closePath(); ctx.fill();
+  // Crown — 6 overlapping clusters for a natural silhouette
+  ctx.fillStyle = lc;
+  ctx.beginPath(); ctx.arc(sx,         sy-h*0.63, h*0.29, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(sx-h*0.22,  sy-h*0.49, h*0.21, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(sx+h*0.21,  sy-h*0.47, h*0.23, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(sx-h*0.11,  sy-h*0.75, h*0.17, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(sx+h*0.09,  sy-h*0.70, h*0.19, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(sx-h*0.29,  sy-h*0.57, h*0.14, 0, Math.PI*2); ctx.fill();
+}
+
+function drawPine(sx, sy, h, fc, snow=false) {
+  ctx.fillStyle = fc;
+  for (let i=0;i<4;i++) {
+    const baseY = sy - h*(i*0.22+0.06);
+    const topY  = sy - h*(i*0.22+0.46);
+    const hw    = h*(0.38 - i*0.07);
+    ctx.beginPath();
+    ctx.moveTo(sx,topY); ctx.lineTo(sx-hw,baseY); ctx.lineTo(sx+hw,baseY);
+    ctx.closePath(); ctx.fill();
+  }
+  if (snow) {
+    // Snow on top two layers
+    ctx.fillStyle = 'rgba(225,238,255,0.82)';
+    for (let i=2;i<4;i++) {
+      const topY = sy - h*(i*0.22+0.46);
+      const hw   = h*(0.38 - i*0.07) * (i===3 ? 0.55 : 0.38);
+      ctx.beginPath();
+      ctx.moveTo(sx, topY);
+      ctx.lineTo(sx - hw, topY + h*0.09);
+      ctx.lineTo(sx + hw, topY + h*0.09);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.fillStyle='#3a2510'; ctx.fillRect(sx-3,sy-h*0.06,5,h*0.09);
+}
+
+function drawRock(sx, sy, h) {
+  const w = h * 0.85;
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(sx+w*0.1, sy+2, w*0.55, 5, 0, 0, Math.PI*2); ctx.fill();
+  // Main body — mesa silhouette
+  ctx.fillStyle = '#7a3e1e';
+  ctx.beginPath();
+  ctx.moveTo(sx - w*0.5, sy);
+  ctx.lineTo(sx - w*0.56, sy - h*0.72);
+  ctx.lineTo(sx - w*0.42, sy - h);
+  ctx.lineTo(sx + w*0.38, sy - h);
+  ctx.lineTo(sx + w*0.52, sy - h*0.74);
+  ctx.lineTo(sx + w*0.5,  sy);
+  ctx.closePath(); ctx.fill();
+  // Strata bands
+  ctx.strokeStyle = 'rgba(60,20,0,0.25)'; ctx.lineWidth = 1.5;
+  [0.72, 0.52, 0.34].forEach(f => {
+    const ly = sy - h*f;
+    ctx.beginPath(); ctx.moveTo(sx-w*0.4, ly); ctx.lineTo(sx+w*0.4, ly); ctx.stroke();
+  });
+  // Flat top — lighter highlight
+  ctx.fillStyle = '#9a5228';
+  ctx.beginPath();
+  ctx.moveTo(sx - w*0.42, sy-h);
+  ctx.lineTo(sx + w*0.38, sy-h);
+  ctx.lineTo(sx + w*0.34, sy-h*0.93);
+  ctx.lineTo(sx - w*0.38, sy-h*0.93);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawCactus(sx, sy, h) {
+  ctx.fillStyle='#3a7a38';
+  ctx.fillRect(sx-4, sy-h, 8, h);
+  ctx.fillRect(sx-4-h*0.28, sy-h*0.63, h*0.28, 6);
+  ctx.fillRect(sx+4,          sy-h*0.44, h*0.24, 6);
+  ctx.beginPath(); ctx.arc(sx,          sy-h,       4, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(sx-h*0.28-4, sy-h*0.63,  3, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(sx+h*0.24+4, sy-h*0.44,  3, 0, Math.PI*2); ctx.fill();
+}
+
+// ── Main loop ─────────────────────────────────────────────────
+const HORIZON_FRAC = 0.52;  // horizon at 52% from top
+let   prev = performance.now();
+let   biomeFade = { name:'', alpha:0, loop:0 };
+const BIOME_NOTE = {
+  prairie:   'the grass goes all the way to the sky',
+  desert:    'the air stopped moving somewhere back there',
+  mountains: 'the road started climbing and didn\'t stop',
+  night:     'the dark here is a different kind of dark',
+  dawn:      'the light came from the wrong direction at first',
+};
+const BIOME_NOTE2 = {
+  prairie:   'back here. the grass is the same color. i am not sure i am',
+  desert:    'still no guarantee of the other side',
+  mountains: 'the pines do not know i have been here before',
+  night:     'still cannot see further than the headlights reach',
+  dawn:      'same direction. i was the one turned around',
+};
+let idleTime = 0;
+let idleWord = { text:'', alpha:0 };
+let idleWordIdx = 0;
+const IDLE_WORDS = ['still','here','rest','this','enough','quiet','now','stay'];
+
+// ── Points of interest ────────────────────────────────────────
+let totalDist = 0;
+let poiText = { text: '', alpha: 0, target: 0 };
+const POIS = [
+  { wx: 1200,  drawFn: 'mailbox',    text: 'No. 7, Route 9.\nlast letter, 1979.',               r: 160 },
+  { wx: 3800,  drawFn: 'cairn',      text: 'someone stopped here\nand built this by hand.',     r: 170 },
+  { wx: 7000,  drawFn: 'cross',      text: 'one thing we do:\nmark the place.',                 r: 150 },
+  { wx: 9500,  drawFn: 'campfire',   text: 'someone was there.\nthey are gone now.',             r: 180 },
+  { wx: 10700, drawFn: 'phonebooth', text: 'no signal.\nthe light inside was still on.',         r: 160 },
+  { wx: 12800, drawFn: 'lighthouse', text: 'it has been blinking\nsince before you got here.',   r: 190 },
+];
+
+function drawMailbox(sx, sy) {
+  ctx.fillStyle = '#5a4020'; ctx.fillRect(sx-1.5, sy-32, 3, 32);
+  ctx.fillStyle = '#9a7840'; ctx.fillRect(sx-10, sy-32, 20, 12);
+  ctx.fillStyle = '#6a4818'; ctx.fillRect(sx-8, sy-30, 16, 9);
+  ctx.beginPath(); ctx.ellipse(sx, sy-32, 10, 4, 0, Math.PI, 0);
+  ctx.fillStyle = '#a08848'; ctx.fill();
+  ctx.beginPath(); ctx.arc(sx+8, sy-26, 1.5, 0, Math.PI*2);
+  ctx.fillStyle = '#c0a060'; ctx.fill();
+}
+
+function drawCairn(sx, sy) {
+  const st = [[0,0,9,5.5],[-5,-7,7,4.5],[4,-6,6,4],[-2,-13,5.5,3.5],[1,-18,4.5,3]];
+  for (const [dx,dy,rx,ry] of st) {
+    ctx.beginPath(); ctx.ellipse(sx+dx, sy+dy, rx, ry, 0, 0, Math.PI*2);
+    ctx.fillStyle = `hsl(28,15%,${48+dy*(-0.8)|0}%)`; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx+dx-1, sy+dy-1.5, rx*0.55, ry*0.4, 0, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill();
+  }
+}
+
+function drawCross(sx, sy, h) {
+  ctx.fillStyle = '#5a3010';
+  ctx.fillRect(sx-2.5, sy-h, 5, h);
+  ctx.fillRect(sx-h*0.3, sy-h*0.68, h*0.6, 4);
+  ctx.fillStyle = '#3a2008';
+  ctx.fillRect(sx-1, sy-h*0.5+2, 2, h*0.5-2);
+  ctx.fillStyle = '#5a5248';
+  [-9,-5,0,5,9].forEach(dx => { ctx.beginPath(); ctx.arc(sx+dx, sy+1.5, 2.8, 0, Math.PI*2); ctx.fill(); });
+}
+
+function drawCampfire(sx, sy, t) {
+  const rg = ctx.createRadialGradient(sx, sy-2, 0, sx, sy-2, 36);
+  rg.addColorStop(0, `rgba(255,140,30,${0.22+0.08*Math.sin(t*7)})`);
+  rg.addColorStop(1, 'rgba(255,100,0,0)');
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(sx, sy-2, 36, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#3a1a08'; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.moveTo(sx-9, sy); ctx.lineTo(sx+6, sy-5); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(sx+9, sy); ctx.lineTo(sx-6, sy-4); ctx.stroke();
+  const fa = 0.65 + 0.25*Math.sin(t*11.3);
+  ctx.fillStyle = `rgba(255,160,20,${fa})`;
+  ctx.beginPath(); ctx.moveTo(sx, sy-18);
+  ctx.quadraticCurveTo(sx+6, sy-8, sx+5, sy);
+  ctx.quadraticCurveTo(sx, sy-6, sx-5, sy);
+  ctx.quadraticCurveTo(sx-6, sy-8, sx, sy-18);
+  ctx.fill();
+  ctx.fillStyle = `rgba(255,220,80,${0.5+0.3*Math.sin(t*13)})`;
+  ctx.beginPath(); ctx.moveTo(sx, sy-13);
+  ctx.quadraticCurveTo(sx+3, sy-8, sx+2, sy-4);
+  ctx.quadraticCurveTo(sx, sy-9, sx-2, sy-4);
+  ctx.quadraticCurveTo(sx-3, sy-8, sx, sy-13);
+  ctx.fill();
+}
+
+function drawPhoneBooth(sx, sy, h) {
+  ctx.fillStyle = 'rgba(220,210,140,0.32)';
+  ctx.fillRect(sx-11, sy-h+6, 22, h-6);
+  ctx.strokeStyle = '#4a3820'; ctx.lineWidth = 2.5;
+  ctx.strokeRect(sx-12, sy-h, 24, h);
+  ctx.fillStyle = '#3a2810'; ctx.fillRect(sx-14, sy-h, 28, 6);
+  ctx.strokeStyle = 'rgba(70,50,20,0.5)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(sx, sy-h+6); ctx.lineTo(sx, sy); ctx.stroke();
+  ctx.fillStyle = '#2a2020'; ctx.fillRect(sx-5, sy-h*0.52, 10, 4);
+}
+
+function drawLighthouse(sx, sy, h, t) {
+  ctx.fillStyle = '#c8c0b8';
+  ctx.beginPath();
+  ctx.moveTo(sx-7, sy); ctx.lineTo(sx+7, sy);
+  ctx.lineTo(sx+4, sy-h); ctx.lineTo(sx-4, sy-h);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(180,30,20,0.65)';
+  for (let s=0; s<3; s++) {
+    const y0=sy-h*(0.28+s*0.21), frac=1-(0.28+s*0.21), w=5+frac*2.5;
+    ctx.fillRect(sx-w, y0-7, w*2, 8);
+  }
+  if (Math.sin(t*2.5) > 0.3) {
+    ctx.beginPath(); ctx.arc(sx, sy-h, 8, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,245,120,0.95)'; ctx.fill();
+    const lg = ctx.createRadialGradient(sx, sy-h, 0, sx, sy-h, 50);
+    lg.addColorStop(0, 'rgba(255,245,100,0.45)'); lg.addColorStop(1, 'rgba(255,220,80,0)');
+    ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(sx, sy-h, 50, 0, Math.PI*2); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.arc(sx, sy-h, 5, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(100,80,40,0.6)'; ctx.fill();
+  }
+}
+
+function loop(now) {
+  const dt = Math.min((now - prev) / 1000, 0.05);
+  prev = now;
+
+  // ── Input & physics ──────────────────────────────────────────
+  const goRight = keys['ArrowRight'] || keys['KeyD']
+    || (touching && touchStartX > W * 0.6);
+  const goLeft  = keys['ArrowLeft']  || keys['KeyA']
+    || (touching && touchStartX < W * 0.4);
+
+  const slope = (terrain(vanX - 8) - terrain(vanX + 8)) / 16;
+  const hillLimit = Math.max(0.42, 1 - Math.max(0, slope) * 0.80);
+  if (goRight && vanVX < 340 * hillLimit) vanVX = Math.min(vanVX + 220*dt, 340 * hillLimit);
+  if (goLeft)  vanVX = Math.max(vanVX - 320*dt, -160);
+  if (!goRight && !goLeft && slope < -0.3 && vanVX > 0 && vanVX < 200) vanVX = Math.min(vanVX + 15*dt, 200);
+  vanVX *= Math.pow(0.52, dt);  // friction — heavier van glides longer
+  if (Math.abs(vanVX) < 0.5) vanVX = 0;
+
+  // Idle word — appears above van after 10s of stillness
+  if (vanVX === 0) {
+    idleTime += dt;
+    if (idleTime > 10 && idleWord.alpha === 0) {
+      idleWord.text = IDLE_WORDS[idleWordIdx % IDLE_WORDS.length];
+      idleWordIdx++;
+      idleWord.alpha = 0.001;
+    }
+    if (idleWord.alpha > 0) idleWord.alpha = Math.min(1, idleWord.alpha + dt * 0.25);
+  } else {
+    idleTime = 0;
+    if (idleWord.alpha > 0) idleWord.alpha = Math.max(0, idleWord.alpha - dt * 0.9);
+    if (idleWord.alpha === 0) idleWord.text = '';
+  }
+
+  vanX += vanVX * dt;
+  if (vanX < 0) { vanX = 0; vanVX = 0; }
+  totalDist += Math.abs(vanVX) * dt;
+
+  // POI proximity — slow down or stop near a POI to read it
+  let _nearPOI = null;
+  if (Math.abs(vanVX) < 100) {
+    for (const p of POIS) {
+      if (p.text && Math.abs(p.wx - vanX) < p.r) { _nearPOI = p; break; }
+    }
+  }
+  poiText.target = _nearPOI ? 1 : 0;
+  poiText.alpha += (poiText.target - poiText.alpha) * Math.min(1, 1.5 * dt);
+  if (_nearPOI && poiText.alpha < 0.1) poiText.text = _nearPOI.text;
+  else if (!_nearPOI && poiText.alpha < 0.01) poiText.text = '';
+
+  // Wheel rotation
+  wheelRot += (vanVX / 15) * dt;
+
+  // Camera: smooth follow to keep van at H*0.68
+  const HOR   = H * HORIZON_FRAC;
+  const tgCamY = H*0.68 - HOR - terrain(vanX);
+  camY += (tgCamY - camY) * Math.min(1, 7*dt);
+
+  // Dust
+  dustTimer -= dt;
+  if (Math.abs(vanVX) > 20 && dustTimer <= 0) {
+    const fwy = HOR + terrain(vanX+30) + camY;
+    const rwy = HOR + terrain(vanX-28) + camY;
+    spawnDust(W/2+30, fwy);
+    spawnDust(W/2-28, rwy);
+    dustTimer = 0.06;
+  }
+  for (let i = dust.length-1; i>=0; i--) {
+    const p = dust[i];
+    p.x += p.vx*dt*60; p.y += p.vy*dt*60; p.vy += 0.04*dt*60;
+    p.life -= dt;
+    if (p.life <= 0) dust.splice(i,1);
+  }
+
+  // ── Biome ────────────────────────────────────────────────────
+  const bm = biomeAt(vanX);
+  const skyT = lerp3(bm.A.skyT, bm.B.skyT, bm.t);
+  const skyB = lerp3(bm.A.skyB, bm.B.skyB, bm.t);
+  const gndF = lerp3(bm.A.gndF, bm.B.gndF, bm.t);
+  const gndL = lerp3(bm.A.gndL, bm.B.gndL, bm.t);
+  const mtnC = lerp3(bm.A.mtn,  bm.B.mtn,  bm.t);
+  const mtnA = bm.A.mtnA + (bm.B.mtnA-bm.A.mtnA)*bm.t;
+  const isNight = bm.name === 'night';
+
+  // Audio: engine + biome ambient
+  const biomeIdx = Math.floor(Math.max(0, vanX) / BIOME_LEN) % BM.length;
+  updateAudio(vanVX, biomeIdx, bm.t);
+
+  // Biome name fade
+  if (biomeFade.name !== bm.name) { biomeFade.name = bm.name; biomeFade.alpha = 1.0; biomeFade.loop = Math.floor(Math.max(0,vanX) / (BIOME_LEN * 5)); }
+  biomeFade.alpha = Math.max(0, biomeFade.alpha - dt*0.14);
+
+  // ── Draw ─────────────────────────────────────────────────────
+
+  // Sky gradient
+  const skyG = ctx.createLinearGradient(0,0,0,HOR+camY);
+  skyG.addColorStop(0, rgb(skyT)); skyG.addColorStop(1, rgb(skyB));
+  ctx.fillStyle = skyG;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars and moon — blend both biomes' weights so there's no pop
+  const nightW = (bm.A.name==='night' ? 1:0)*(1-bm.t) + (bm.B.name==='night' ? 1:0)*bm.t;
+  const dawnW  = (bm.A.name==='dawn'  ? 1:0)*(1-bm.t) + (bm.B.name==='dawn'  ? 1:0)*bm.t;
+  const starAlpha = nightW*0.75 + dawnW*0.25;
+  if (starAlpha > 0.01) {
+    const t2 = now*0.001;
+    STARS.forEach(s => {
+      const twinkle = 0.6 + 0.4*Math.sin(t2 + s.twinkle);
+      ctx.beginPath(); ctx.arc(s.x*W, s.y*H*0.5, s.r*twinkle, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(255,255,255,${starAlpha*twinkle})`;
+      ctx.fill();
+    });
+    if (nightW > 0.01) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(W*0.80+8, H*0.18-5, 20, 0, Math.PI*2, true); ctx.clip();
+      ctx.globalAlpha = nightW;
+      ctx.beginPath(); ctx.arc(W*0.80, H*0.18, 20, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(220,220,180,0.75)'; ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Distant mountains (parallax 0.12)
+  ctx.beginPath();
+  ctx.moveTo(0, HOR + camY);
+  for (let sx=0; sx<=W; sx+=8) {
+    const wx  = sx + (vanX - W/2) * 0.12;
+    const my  = -38*Math.sin(wx*0.00032+0.5) - 22*Math.sin(wx*0.00070+1.2);
+    ctx.lineTo(sx, HOR + camY + my);
+  }
+  ctx.lineTo(W, HOR + camY); ctx.closePath();
+  ctx.fillStyle = rgba(mtnC, mtnA); ctx.fill();
+
+  // Clouds (parallax 0.25) — fade out as night biome weight rises
+  const cloudA = 1 - nightW;
+  if (cloudA > 0.01) {
+    const cly = [H*0.14, H*0.22, H*0.10, H*0.18, H*0.26];
+    const clw = [110, 80, 95, 130, 70];
+    for (let ci=0; ci<5; ci++) {
+      const wx = ci * (W+300) * (1/0.25) / 5;
+      const csx = ((wx - vanX*0.25) % ((W+300)/0.25) + (W+300)/0.25) % ((W+300)/0.25) * 0.25 - 150;
+      ctx.beginPath(); ctx.ellipse(csx, cly[ci], clw[ci]/2, 20+ci*5, 0, 0, Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${0.18*cloudA})`; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(csx+30, cly[ci]-10, 40, 15, 0, 0, Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${0.12*cloudA})`; ctx.fill();
+    }
+  }
+
+  // Terrain fill
+  ctx.beginPath();
+  ctx.moveTo(0, H+1);
+  for (let sx=0; sx<=W+4; sx+=4) {
+    const wx = sx + vanX - W/2;
+    const ty = HOR + terrain(wx) + camY;
+    ctx.lineTo(sx, ty);
+  }
+  ctx.lineTo(W+4, H+1); ctx.closePath();
+  const groundG = ctx.createLinearGradient(0, HOR+camY, 0, H);
+  groundG.addColorStop(0, rgb(gndF)); groundG.addColorStop(1, rgb(lerp3(gndF,[0,0,0],0.4)));
+  ctx.fillStyle = groundG; ctx.fill();
+
+  // Ground surface line
+  ctx.beginPath();
+  for (let sx=0; sx<=W+4; sx+=4) {
+    const wx = sx + vanX - W/2;
+    const ty = HOR + terrain(wx) + camY;
+    sx===0 ? ctx.moveTo(sx,ty) : ctx.lineTo(sx,ty);
+  }
+  ctx.strokeStyle = rgb(gndL); ctx.lineWidth = 2.5; ctx.stroke();
+
+  // Road surface — wider asphalt strip
+  ctx.beginPath();
+  for (let sx=0; sx<=W+4; sx+=4) {
+    const wx = sx + vanX - W/2;
+    const ty = HOR + terrain(wx) + camY;
+    sx===0 ? ctx.moveTo(sx, ty) : ctx.lineTo(sx, ty);
+  }
+  ctx.strokeStyle = 'rgba(32,32,40,0.80)';
+  ctx.lineWidth = 26;
+  ctx.stroke();
+
+  // Road edge lines (white shoulders)
+  [-12, 12].forEach(edgeOff => {
+    ctx.beginPath();
+    for (let sx=0; sx<=W+4; sx+=4) {
+      const wx = sx + vanX - W/2;
+      const ty = HOR + terrain(wx) + camY + edgeOff;
+      sx===0 ? ctx.moveTo(sx,ty) : ctx.lineTo(sx,ty);
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.4; ctx.stroke();
+  });
+
+  // Center dashes — yellow, scroll with vanX
+  const dashPeriod = 42;
+  ctx.strokeStyle = 'rgba(240,190,30,0.48)';
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([22, 20]);
+  ctx.lineDashOffset = -(vanX % dashPeriod);
+  ctx.beginPath();
+  for (let sx=0; sx<=W+4; sx+=4) {
+    const wx = sx + vanX - W/2;
+    const ty = HOR + terrain(wx) + camY;
+    sx===0 ? ctx.moveTo(sx, ty) : ctx.lineTo(sx, ty);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Headlight road illumination — warm strip of light on road surface ahead
+  if (nightW > 0.01) {
+    const vanY = HOR + terrain(vanX) + camY;
+    const litG = ctx.createLinearGradient(0, vanY, 0, HOR + camY);
+    litG.addColorStop(0,    `rgba(255,210,110,${0.32 * nightW})`);
+    litG.addColorStop(0.5,  `rgba(255,195,70,${0.13 * nightW})`);
+    litG.addColorStop(1,    'rgba(255,175,45,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.beginPath();
+    let hlFirst = true;
+    for (let sx = W/2 - 6; sx <= W + 4; sx += 4) {
+      const ty = HOR + terrain(sx + vanX - W/2) + camY;
+      hlFirst ? ctx.moveTo(sx, ty) : ctx.lineTo(sx, ty);
+      hlFirst = false;
+    }
+    ctx.strokeStyle = litG;
+    ctx.lineWidth = 30;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ── Objects ── cross-fade both biomes so there's no pop at t=0.5
+  function _drawObjGroup(bmSrc, alpha, frontOfVan) {
+    if (alpha < 0.01) return;
+    ctx.globalAlpha = alpha;
+    const sp = bmSrc.spc;
+    const vL = vanX - W/2 - 200, vR = vanX + W/2 + 200;
+    for (let slot=Math.floor(vL/sp); slot<=Math.ceil(vR/sp); slot++) {
+      if (rng(slot,1) < 0.18) continue;
+      const wx = slot*sp + (rng(slot,2)-0.5)*sp*0.5;
+      const sx = W/2 + (wx - vanX);
+      const ty = HOR + terrain(wx) + camY;
+      const h  = bmSrc.minH + rng(slot,3)*(bmSrc.maxH-bmSrc.minH);
+      const objType = bmSrc.obj === 'desertmix'
+        ? (rng(slot, 4) < 0.32 ? 'rocks' : 'cacti')
+        : bmSrc.obj;
+      if (frontOfVan ? wx-vanX >= -20 : wx-vanX < -20) _drawObj(sx, ty, h, objType);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  _drawObjGroup(bm.A, 1-bm.t, false);
+  _drawObjGroup(bm.B, bm.t,   false);
+
+  // ── Points of interest ───────────────────────────────────────
+  POIS.forEach(p => {
+    const psx = W/2 + (p.wx - vanX);
+    if (psx < -160 || psx > W + 160) return;
+    const pty = HOR + terrain(p.wx) + camY;
+    if      (p.drawFn === 'mailbox')    drawMailbox(psx, pty);
+    else if (p.drawFn === 'cairn')      drawCairn(psx, pty);
+    else if (p.drawFn === 'cross')      drawCross(psx, pty, 50);
+    else if (p.drawFn === 'campfire')   drawCampfire(psx, pty, now * 0.001);
+    else if (p.drawFn === 'phonebooth') drawPhoneBooth(psx, pty, 65);
+    else if (p.drawFn === 'lighthouse') drawLighthouse(psx, pty, 80, now * 0.001);
+  });
+
+  // ── Wheels (at terrain contact) ───────────────────────────────
+  const fwy = HOR + terrain(vanX+30) + camY;
+  const rwy = HOR + terrain(vanX-28) + camY;
+  drawWheelAt(W/2+30, fwy - 15, wheelRot);
+  drawWheelAt(W/2-28, rwy - 15, wheelRot);
+
+  // ── Van body ─────────────────────────────────────────────────
+  const vanSY   = (fwy + rwy) / 2 - 29;
+  const vanAngle = Math.atan2(fwy - rwy, 58);
+  drawVan(W/2, vanSY, vanAngle, nightW);
+
+  // Objects in front of van
+  _drawObjGroup(bm.A, 1-bm.t, true);
+  _drawObjGroup(bm.B, bm.t,   true);
+
+  // Headlight road glow — fades with nightW
+  if (nightW > 0.01) {
+    const rlX = W/2 + 115;
+    const rlY = HOR + terrain(vanX + 70) + camY;
+    const rlg = ctx.createRadialGradient(rlX, rlY, 0, rlX, rlY, 95);
+    rlg.addColorStop(0, `rgba(255,215,60,${0.13 * nightW})`);
+    rlg.addColorStop(1, 'rgba(255,200,40,0)');
+    ctx.fillStyle = rlg;
+    ctx.beginPath();
+    ctx.ellipse(rlX, rlY, 95, 20, vanAngle * 0.4, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // Headlight cone — fades with nightW (shows whether moving or parked)
+  if (nightW > 0.01) {
+    const hg = ctx.createRadialGradient(W/2+58, vanSY-13, 0, W/2+58, vanSY-13, 300);
+    hg.addColorStop(0,   `rgba(255,228,100,${0.48 * nightW})`);
+    hg.addColorStop(0.35,`rgba(255,215,70,${0.22 * nightW})`);
+    hg.addColorStop(1,   'rgba(255,200,50,0)');
+    ctx.fillStyle=hg;
+    ctx.beginPath();
+    ctx.moveTo(W/2+58, vanSY-13);
+    ctx.arc(W/2+58, vanSY-13, 300, -Math.PI*0.25, Math.PI*0.25);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // Dust
+  dust.forEach(p => {
+    const a = p.life / p.maxLife;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(195,172,118,${a*0.45})`; ctx.fill();
+  });
+
+  // Biome name + note (fades in on change)
+  if (biomeFade.alpha > 0) {
+    const a = biomeFade.alpha;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = `rgba(255,255,255,${a*0.18})`;
+    ctx.font = '10px Georgia, serif';
+    ctx.fillText(biomeFade.name, 16, H-56);
+    const note = (biomeFade.loop > 0 ? BIOME_NOTE2 : BIOME_NOTE)[biomeFade.name];
+    if (note) {
+      ctx.fillStyle = `rgba(255,255,255,${a*0.11})`;
+      ctx.font = 'italic 10px Georgia, serif';
+      ctx.fillText(note, 16, H-42);
+    }
+  }
+
+  // Idle word — faint word above van when you stop and stay
+  if (idleWord.alpha > 0 && idleWord.text) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = `rgba(255,255,255,${idleWord.alpha * 0.20})`;
+    ctx.font = 'italic 11px Georgia, serif';
+    ctx.fillText(idleWord.text, W/2, vanSY - 68);
+  }
+
+  // Speed bar (subtle)
+  const spd = Math.abs(vanVX) / 340;
+  if (spd > 0.02) {
+    ctx.fillStyle='rgba(255,255,255,0.08)';
+    ctx.fillRect(16, H-54, spd*60, 2);
+  }
+
+  // Distance counter — faint, bottom right
+  if (totalDist > 500) {
+    const km = Math.floor(totalDist / 100);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(255,255,255,0.09)';
+    ctx.font = '10px Georgia, serif';
+    ctx.fillText(`${km} km`, W - 16, H - 56);
+  }
+
+  // POI text — found moment, fades in when you slow near a point of interest
+  if (poiText.alpha > 0.01 && poiText.text) {
+    ctx.textAlign = 'center';
+    poiText.text.split('\n').forEach((line, i) => {
+      ctx.fillStyle = `rgba(255,255,255,${poiText.alpha * 0.42})`;
+      ctx.font = 'italic 12px Georgia, serif';
+      ctx.fillText(line, W/2, H * 0.30 + i * 18);
+    });
+  }
+
+  requestAnimationFrame(loop);
+}
+
+function _drawObj(sx, ty, h, type) {
+  if (type==='trees')           drawTree(sx, ty, h, '#3a6a1a');
+  else if (type==='darktree')   drawTree(sx, ty, h, '#1a2a18');
+  else if (type==='silhouette') drawTree(sx, ty, h, '#1a1210');
+  else if (type==='cacti')      drawCactus(sx, ty, h);
+  else if (type==='rocks')      drawRock(sx, ty, h * 1.5);
+  else if (type==='pines')      drawPine(sx, ty, h, '#1e4a1e', true);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

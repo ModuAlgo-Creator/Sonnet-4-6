@@ -1,0 +1,57 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harmonic Field</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="s46-mark"><svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true"><path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span>4.6</span></div>
+<canvas id="vis"></canvas>
+
+<div class="title-overlay" id="titleOverlay">
+  <h1>Harmonic Field</h1>
+  <p>Generative ambient music · Click to begin</p>
+  <p style="margin-top:10px;font-size:11px;opacity:0.5">click the canvas to shift the root</p>
+</div>
+
+<div class="note-label" id="noteLabel"></div>
+
+<div class="ui">
+  <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+
+  <div class="controls">
+    <div class="ctrl">
+      <div class="ctrl-label">Volume</div>
+      <input type="range" id="volCtrl" min="0" max="100" value="60" oninput="setVolume(this.value)">
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-label">Density</div>
+      <input type="range" id="densCtrl" min="1" max="8" value="4" step="1" oninput="setDensity(this.value)">
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-label">Drift</div>
+      <input type="range" id="driftCtrl" min="0" max="100" value="30" oninput="setDrift(this.value)">
+    </div>
+    <div class="ctrl" style="min-width:120px">
+      <div class="ctrl-label">Tuning</div>
+      <select class="scale-select" id="scaleCtrl" onchange="setScale(this.value)">
+        <option value="pythagorean">Pythagorean</option>
+        <option value="just" selected>Just intonation</option>
+        <option value="equal">Equal temperament</option>
+        <option value="pentatonic">Pentatonic</option>
+        <option value="drone">Drone only</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="info">
+    <span id="rootNote">D</span> · <span id="scaleLabel">Just intonation</span>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<a href="../index.html" style="position:fixed;top:14px;left:70px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+</body>
+</html>

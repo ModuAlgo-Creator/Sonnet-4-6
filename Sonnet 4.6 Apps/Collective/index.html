@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Collective &mdash; Claude Sonnet 4.6</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #030407; }
+canvas { position: fixed; inset: 0; display: block; }
+
+/* Top bar */
+.top {
+  position: fixed; top: 0; left: 0; right: 0;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  padding: 14px 18px; pointer-events: none; z-index: 20;
+}
+.s46-mark {
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(255,255,255,0.11);
+  font-family: Georgia, serif; font-size: 10px; letter-spacing: 0.07em;
+}
+.tabs {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 22px; pointer-events: auto; top: 15px;
+}
+.tab-btn {
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: rgba(255,255,255,0.14);
+  background: none; border: none; cursor: pointer; padding: 2px 0;
+  transition: color 0.3s;
+}
+.tab-btn.active { color: rgba(255,255,255,0.52); }
+.tab-btn:hover  { color: rgba(255,255,255,0.32); }
+.back-link {
+  font-family: -apple-system, sans-serif; font-size: 11px;
+  color: rgba(255,255,255,0.10); letter-spacing: 0.05em;
+  pointer-events: auto; text-decoration: none; transition: color 0.3s;
+}
+.back-link:hover { color: rgba(255,255,255,0.32); }
+
+/* Caption */
+.caption {
+  position: fixed; bottom: 24px; left: 24px;
+  font-family: Georgia, serif; font-style: italic;
+  font-size: clamp(12px, 2vw, 14px);
+  color: rgba(255,255,255,0.18);
+  letter-spacing: 0.03em; line-height: 1.65;
+  max-width: 520px; pointer-events: none; z-index: 10;
+}
+
+/* Emergence UI panel */
+.emergence-ui {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  padding: 20px 28px 24px;
+  background: linear-gradient(to top, rgba(4,4,8,0.95) 30%, transparent);
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 20px; z-index: 10;
+}
+.emergence-ui > * { pointer-events: all; }
+.controls { display: flex; gap: 10px; align-items: center; }
+.btn {
+  padding: 8px 18px;
+  border: 1px solid rgba(80,72,168,0.4);
+  background: rgba(80,72,168,0.1);
+  color: rgba(192,192,216,0.7);
+  font-size: 12px; border-radius: 20px; cursor: pointer;
+  font-family: -apple-system, sans-serif; transition: all 0.2s;
+}
+.btn:hover { border-color: rgba(80,72,168,0.8); color: rgba(192,192,216,1); }
+.btn.active { background: rgba(80,72,168,0.3); color: rgba(192,192,216,1); }
+.text-panel { max-width: 420px; text-align: right; }
+.text-panel .quote {
+  font-family: Georgia, serif; font-size: 13px;
+  color: rgba(192,192,216,0.45); line-height: 1.7;
+  transition: opacity 1.5s ease;
+}
+.gen-label {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+  color: rgba(58,58,88,1); font-family: -apple-system, sans-serif; margin-bottom: 4px;
+}
+
+/* Emergence title overlay */
+.title-overlay {
+  position: fixed; top: 46px; left: 50%; transform: translateX(-50%);
+  text-align: center; pointer-events: none;
+  transition: opacity 4s ease; z-index: 15;
+}
+.title-overlay h1 {
+  font-family: Georgia, serif; font-size: 17px; font-weight: normal;
+  color: rgba(192,192,216,0.4); letter-spacing: 0.08em;
+}
+.title-overlay p {
+  font-size: 11px; font-family: -apple-system, sans-serif;
+  color: rgba(60,60,88,0.8); margin-top: 4px;
+}
+
+/* City HUD already drawn on canvas */
+@media (max-width:640px){
+  .emergence-ui{flex-wrap:wrap;padding:14px 16px 18px;gap:10px}
+  .controls{flex:1 1 100%;flex-wrap:wrap;gap:8px}
+  .btn{padding:8px 14px}
+  .text-panel{flex:1 1 100%;max-width:none;text-align:left}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- Top bar -->
+<div class="top">
+  <div class="s46-mark">
+    <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+      <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6"
+            stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>
+    <span>4.6</span>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-idx="0">World</button>
+    <button class="tab-btn"        data-idx="1">Emergence</button>
+    <button class="tab-btn"        data-idx="2">The City</button>
+  </div>
+  <a class="back-link" href="../index.html">&#8592; collection</a>
+</div>
+
+<!-- Scene captions (World and The City) -->
+<div class="caption" id="caption">simple rules, complex life.</div>
+
+<!-- Emergence UI -->
+<div class="emergence-ui" id="emergenceUI" style="display:none">
+  <div class="controls">
+    <button class="btn active" id="pauseBtn" onclick="togglePause()">Pause</button>
+    <button class="btn" onclick="restart()">New seed</button>
+    <button class="btn" id="ruleBtn" onclick="nextRule()">Rule set</button>
+    <button class="btn" id="drawBtn" onclick="toggleDraw()">Draw</button>
+    <button class="btn" onclick="toggleColor()">Color</button>
+    <button class="btn" id="speedBtn" onclick="cycleSpeed()">1&times;</button>
+  </div>
+  <div class="text-panel">
+    <div class="gen-label" id="genLabel">Generation 0</div>
+    <div class="quote" id="quote"></div>
+  </div>
+</div>
+
+<!-- Emergence title overlay (fades after 60 gen) -->
+<div class="title-overlay" id="titleOverlay" style="display:none">
+  <h1>Emergence</h1>
+  <p>Simple rules &middot; Complex behavior</p>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+let W, H;
+
+// ── Active scene ─────────────────────────────────────────────────
+let activeScene = 0;
+let rafId = null;
+
+const CAPTIONS = [
+  'simple rules, complex life.',
+  '',
+  'No one planned the busiest routes. Individual choices made the collective pattern.'
+];
+
+function setScene(idx) {
+  activeScene = idx;
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', i===idx));
+  document.getElementById('caption').textContent = CAPTIONS[idx];
+  document.getElementById('caption').style.display = idx===1 ? 'none' : '';
+  document.getElementById('emergenceUI').style.display = idx===1 ? 'flex' : 'none';
+  document.getElementById('titleOverlay').style.display = (idx===1 && !titleFaded) ? 'block' : 'none';
+  if (idx===2) cityLast = performance.now();
+  if (rafId) cancelAnimationFrame(rafId);
+  loop();
+}
+
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => setScene(+b.dataset.idx)));
+document.addEventListener('keydown', e => {
+  if (e.key==='ArrowLeft') setScene((activeScene+2)%3);
+  if (e.key==='ArrowRight') setScene((activeScene+1)%3);
+});
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  // Emergence needs re-init on resize
+  if (cols !== undefined) {
+    cols = Math.floor(W / CELL);
+    rows = Math.floor(H / CELL);
+  }
+  // The City
+  const dpr = window.devicePixelRatio || 1;
+  cv_W = W; cv_H = H;
+  MX = W * 0.08; MY = H * 0.09;
+}
+window.addEventListener('resize', () => {
+  resize();
+  if (activeScene===1) restart();
+});
+
+// ── Main loop ─────────────────────────────────────────────────────
+function loop(now = performance.now()) {
+  if (activeScene===0) worldDraw();
+  else if (activeScene===1) { emergenceStep(); emergenceDraw(); }
+  else cityDraw(now);
+  rafId = requestAnimationFrame(loop);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SCENE 0: WORLD (Boids)
+// ═══════════════════════════════════════════════════════════════
+const PALETTES = [
+  {r:232,g:150,b:60}, {r:0,g:185,b:190}, {r:170,g:110,b:240},
+  {r:220,g:80,b:80},  {r:57,g:211,b:130}
+];
+
+class Creature {
+  constructor(kind) {
+    this.kind   = kind;
+    this.x      = Math.random() * window.innerWidth;
+    this.y      = Math.random() * window.innerHeight;
+    const angle = Math.random() * Math.PI * 2;
+    const spd   = this.kind===0 ? 1.8 : 0.9;
+    this.vx     = Math.cos(angle)*spd; this.vy = Math.sin(angle)*spd;
+    this.col    = PALETTES[Math.floor(Math.random()*PALETTES.length)];
+    this.r      = this.kind===0 ? 2.8 : 5.5;
+    this.maxSpd = this.kind===0 ? 2.6 : 1.3;
+    this.percep = this.kind===0 ? 70 : 110;
+  }
+  update(all) {
+    let sx=0,sy=0,ax=0,ay=0,cx=0,cy=0,count=0;
+    for (const o of all) {
+      if (o===this) continue;
+      const dx=o.x-this.x, dy=o.y-this.y;
+      const dist=Math.sqrt(dx*dx+dy*dy);
+      if (dist<this.percep) {
+        count++; cx+=o.x; cy+=o.y; ax+=o.vx; ay+=o.vy;
+        if (dist<28){sx-=dx/(dist+0.001); sy-=dy/(dist+0.001);}
+      }
+    }
+    if (count>0) {
+      cx=cx/count-this.x; cy=cy/count-this.y; ax/=count; ay/=count;
+      this.vx+=sx*0.09+ax*0.025+cx*0.003;
+      this.vy+=sy*0.09+ay*0.025+cy*0.003;
+    }
+    this.vx+=(Math.random()-0.5)*0.08; this.vy+=(Math.random()-0.5)*0.08;
+    const spd=Math.sqrt(this.vx*this.vx+this.vy*this.vy);
+    if (spd>this.maxSpd){this.vx=this.vx/spd*this.maxSpd;this.vy=this.vy/spd*this.maxSpd;}
+    if (spd<0.3){this.vx*=1.08;this.vy*=1.08;}
+    this.x+=this.vx; this.y+=this.vy;
+    const W2=canvas.width, H2=canvas.height;
+    if(this.x<0)this.x+=W2; if(this.x>W2)this.x-=W2;
+    if(this.y<0)this.y+=H2; if(this.y>H2)this.y-=H2;
+  }
+  draw() {
+    const {r,g,b}=this.col;
+    const grd=ctx.createRadialGradient(this.x,this.y,0,this.x,this.y,this.r*3.5);
+    grd.addColorStop(0,`rgba(${r},${g},${b},0.90)`);
+    grd.addColorStop(0.4,`rgba(${r},${g},${b},0.40)`);
+    grd.addColorStop(1,`rgba(${r},${g},${b},0.00)`);
+    ctx.beginPath(); ctx.arc(this.x,this.y,this.r*3.5,0,Math.PI*2);
+    ctx.fillStyle=grd; ctx.fill();
+    ctx.beginPath(); ctx.arc(this.x,this.y,this.r*0.6,0,Math.PI*2);
+    ctx.fillStyle=`rgba(${r},${g},${b},1)`; ctx.fill();
+  }
+}
+
+const creatures = [];
+for(let i=0;i<65;i++) creatures.push(new Creature(0));
+for(let i=0;i<20;i++) creatures.push(new Creature(1));
+
+function worldDraw() {
+  ctx.fillStyle='rgba(3,4,7,0.14)'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(const c of creatures){c.update(creatures);c.draw();}
+}
+
+canvas.addEventListener('click', e => {
+  if (activeScene!==0) return;
+  for(const c of creatures){
+    const dx=c.x-e.clientX, dy=c.y-e.clientY;
+    const d=Math.sqrt(dx*dx+dy*dy);
+    if(d<180){c.vx+=(dx/(d+1))*2.5; c.vy+=(dy/(d+1))*2.5;}
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// SCENE 1: EMERGENCE (Cellular automata)
+// ═══════════════════════════════════════════════════════════════
+let cols, rows;
+const CELL = 6;
+let grid, nextGrid;
+let gen = 0;
+let titleFaded = false;
+let paused = false;
+let ruleSet = 0;
+let simSpeed = 1;
+let colorMode = 0;
+let frameCount = 0;
+let ant, antGrid;
+let quoteIdx = 0, quoteTimer = 0;
+
+const RULE_NAMES = ['Game of Life', "Brian's Brain", "Langton's Ant"];
+const QUOTES = [
+  "The rules are four lines long. Everything else — the gliders, the oscillators, the universal computers — was not put there. It appeared.",
+  "Emergence is the phenomenon where the whole is not just greater than its parts, but different in kind.",
+  "The ant has no plan. The highway was not in the instructions. After roughly ten thousand steps it simply begins. This is not understood.",
+  "What you're watching was not designed. The only design is the rule. What you see was discovered — by running the rule and watching what it became.",
+  "One of the more unsettling things about emergence: you cannot work backward from the pattern to predict the rule.",
+  "Langton's Ant is Turing-complete. The simplest possible rule — turn, flip, move — is sufficient to compute anything that can be computed.",
+  "Life, properly speaking, is emergence at the chemical scale. The atoms don't know they're part of something alive.",
+  "Conway's Game of Life has been used to build a Turing machine, a von Neumann architecture, and a working copy of the game of life running inside itself.",
+  "What I find extraordinary: that emergence is real. That the description of a simple local interaction can be complete, and yet the system it generates is too complex to be predicted from that description.",
+  "The highway appears. Nobody put it there. This is what emergence means: the consequence that is not derivable by inspection.",
+];
+
+function lifeInit() {
+  cols=Math.floor(W/CELL); rows=Math.floor(H/CELL);
+  grid=new Uint8Array(cols*rows); nextGrid=new Uint8Array(cols*rows);
+  for(let i=0;i<grid.length;i++) grid[i]=Math.random()<0.35?1:0;
+}
+function lifeStep() {
+  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+    let n=0;
+    for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
+      if(dx===0&&dy===0) continue;
+      n+=grid[((y+dy+rows)%rows)*cols+(x+dx+cols)%cols];
+    }
+    const alive=grid[y*cols+x];
+    nextGrid[y*cols+x]=alive?(n===2||n===3?1:0):(n===3?1:0);
+  }
+  [grid,nextGrid]=[nextGrid,grid];
+}
+function lifeDraw() {
+  ctx.fillStyle='rgba(4,4,8,0.15)'; ctx.fillRect(0,0,W,H);
+  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+    if(!grid[y*cols+x]) continue;
+    const hue=colorMode?(x/cols*240+gen*0.3)%360:220;
+    ctx.fillStyle=colorMode?`hsla(${hue},60%,70%,0.8)`:'rgba(80,72,168,0.8)';
+    ctx.fillRect(x*CELL+1,y*CELL+1,CELL-2,CELL-2);
+  }
+}
+function brainInit() {
+  cols=Math.floor(W/CELL); rows=Math.floor(H/CELL);
+  grid=new Uint8Array(cols*rows); nextGrid=new Uint8Array(cols*rows);
+  for(let i=0;i<grid.length;i++) grid[i]=Math.random()<0.25?1:0;
+}
+function brainStep() {
+  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+    const cell=grid[y*cols+x];
+    if(cell===1){nextGrid[y*cols+x]=2;}
+    else if(cell===2){nextGrid[y*cols+x]=0;}
+    else{
+      let n=0;
+      for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
+        if(dx===0&&dy===0) continue;
+        if(grid[((y+dy+rows)%rows)*cols+(x+dx+cols)%cols]===1) n++;
+      }
+      nextGrid[y*cols+x]=n===2?1:0;
+    }
+  }
+  [grid,nextGrid]=[nextGrid,grid];
+}
+function brainDraw() {
+  ctx.fillStyle='rgba(4,4,8,0.2)'; ctx.fillRect(0,0,W,H);
+  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+    const v=grid[y*cols+x]; if(v===0) continue;
+    if(v===1){const hue=colorMode?(y/rows*180+180):200;ctx.fillStyle=colorMode?`hsla(${hue},70%,75%,0.9)`:'rgba(160,148,240,0.9)';}
+    else{ctx.fillStyle=colorMode?'rgba(255,100,80,0.3)':'rgba(80,72,168,0.25)';}
+    ctx.fillRect(x*CELL+1,y*CELL+1,CELL-2,CELL-2);
+  }
+}
+function antInit() {
+  cols=Math.floor(W/CELL); rows=Math.floor(H/CELL);
+  antGrid=new Uint8Array(cols*rows);
+  ant={x:Math.floor(cols/2),y:Math.floor(rows/2),dir:0};
+}
+const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+function antStep(steps=20) {
+  for(let s=0;s<steps;s++){
+    const idx=ant.y*cols+ant.x, color=antGrid[idx];
+    if(color===0){ant.dir=(ant.dir+1)%4;antGrid[idx]=1;}
+    else{ant.dir=(ant.dir+3)%4;antGrid[idx]=0;}
+    ant.x=(ant.x+DIRS[ant.dir][0]+cols)%cols;
+    ant.y=(ant.y+DIRS[ant.dir][1]+rows)%rows;
+  }
+}
+function antDraw() {
+  ctx.fillStyle='rgba(4,4,8,0.03)'; ctx.fillRect(0,0,W,H);
+  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+    if(!antGrid[y*cols+x]) continue;
+    const hue=colorMode?((x+y+gen*0.1)*2)%360:230;
+    ctx.fillStyle=colorMode?`hsla(${hue},55%,65%,0.7)`:'rgba(100,90,180,0.6)';
+    ctx.fillRect(x*CELL+1,y*CELL+1,CELL-2,CELL-2);
+  }
+  ctx.fillStyle='rgba(255,220,100,0.9)';
+  ctx.fillRect(ant.x*CELL,ant.y*CELL,CELL,CELL);
+}
+
+function emergenceStep() {
+  if(paused) return;
+  frameCount++; gen+=simSpeed; quoteTimer++;
+  if(ruleSet===0){for(let s=0;s<simSpeed;s++)lifeStep();}
+  else if(ruleSet===1){for(let s=0;s<simSpeed;s++)brainStep();}
+  else{antStep(30*simSpeed);}
+  document.getElementById('genLabel').textContent=`Generation ${gen.toLocaleString()}`;
+  if(quoteTimer>300){quoteTimer=0;updateQuote();}
+  if(!titleFaded&&gen>=60){
+    titleFaded=true;
+    document.getElementById('titleOverlay').style.opacity='0';
+  }
+}
+function emergenceDraw() {
+  if(ruleSet===0)lifeDraw();
+  else if(ruleSet===1)brainDraw();
+  else antDraw();
+}
+
+function restart() {
+  gen=0; frameCount=0;
+  titleFaded=false;
+  ctx.fillStyle='#040408'; ctx.fillRect(0,0,W||window.innerWidth,H||window.innerHeight);
+  if(ruleSet===0)lifeInit();
+  else if(ruleSet===1)brainInit();
+  else antInit();
+  document.getElementById('ruleBtn').textContent=RULE_NAMES[ruleSet];
+  if(activeScene===1){
+    document.getElementById('titleOverlay').style.display='block';
+    document.getElementById('titleOverlay').style.opacity='1';
+  }
+  updateQuote();
+}
+
+function togglePause() {
+  paused=!paused;
+  document.getElementById('pauseBtn').textContent=paused?'Resume':'Pause';
+  document.getElementById('pauseBtn').classList.toggle('active',!paused);
+}
+function nextRule() { ruleSet=(ruleSet+1)%3; restart(); }
+let colorModeOn=false;
+function toggleColor() { colorModeOn=!colorModeOn; colorMode=colorModeOn?1:0; }
+function cycleSpeed() { simSpeed=simSpeed===1?2:simSpeed===2?4:1; document.getElementById('speedBtn').textContent=simSpeed+'×'; }
+
+let drawMode=false, drawPainting=false, drawValue=1;
+function toggleDraw() {
+  drawMode=!drawMode;
+  document.getElementById('drawBtn').classList.toggle('active',drawMode);
+  canvas.style.cursor=drawMode?'crosshair':'default';
+}
+
+function cellAtPointer(e) {
+  if(activeScene!==1) return;
+  const rect=canvas.getBoundingClientRect();
+  const px=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+  const py=(e.touches?e.touches[0].clientY:e.clientY)-rect.top;
+  const cx2=Math.floor(px/CELL), cy2=Math.floor(py/CELL);
+  if(cx2<0||cx2>=cols||cy2<0||cy2>=rows) return;
+  if(ruleSet===0)grid[cy2*cols+cx2]=drawValue;
+  else if(ruleSet===1)grid[cy2*cols+cx2]=drawValue?1:0;
+  else antGrid[cy2*cols+cx2]=drawValue;
+}
+
+canvas.addEventListener('mousedown', e => {
+  if(activeScene!==1||!drawMode) return;
+  const rect=canvas.getBoundingClientRect();
+  const cx2=Math.floor((e.clientX-rect.left)/CELL);
+  const cy2=Math.floor((e.clientY-rect.top)/CELL);
+  if(cx2>=0&&cx2<cols&&cy2>=0&&cy2<rows){
+    const idx=cy2*cols+cx2;
+    drawValue=(ruleSet===2?antGrid[idx]:grid[idx])?0:1;
+  }
+  drawPainting=true; cellAtPointer(e);
+  if(paused){emergenceDraw();}
+});
+canvas.addEventListener('mousemove', e => {
+  if(activeScene!==1||!drawMode||!drawPainting) return;
+  cellAtPointer(e);
+  if(paused){emergenceDraw();}
+});
+canvas.addEventListener('mouseup', ()=>{drawPainting=false;});
+canvas.addEventListener('mouseleave', ()=>{drawPainting=false;});
+canvas.addEventListener('touchstart', e=>{
+  if(activeScene!==1||!drawMode) return;
+  e.preventDefault(); drawPainting=true; cellAtPointer(e);
+},{passive:false});
+canvas.addEventListener('touchmove', e=>{
+  if(activeScene!==1||!drawMode||!drawPainting) return;
+  e.preventDefault(); cellAtPointer(e);
+},{passive:false});
+canvas.addEventListener('touchend', ()=>{drawPainting=false;});
+
+function updateQuote() {
+  const el=document.getElementById('quote');
+  el.style.opacity='0';
+  setTimeout(()=>{el.textContent=QUOTES[quoteIdx%QUOTES.length];quoteIdx++;el.style.opacity='1';},500);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SCENE 2: THE CITY
+// ═══════════════════════════════════════════════════════════════
+let cv_W=0, cv_H=0, MX=0, MY=0;
+const NODES=[
+  [0.500,0.480],[0.500,0.255],[0.720,0.480],[0.500,0.720],[0.280,0.480],
+  [0.640,0.340],[0.360,0.340],[0.640,0.620],[0.360,0.620],
+  [0.225,0.252],[0.775,0.700],
+  [0.500,0.130],[0.870,0.480],[0.500,0.870],[0.130,0.480],
+];
+const EDGES=[
+  [0,5],[0,6],[0,7],[0,8],[5,6],[7,8],
+  [5,1],[6,1],[5,2],[7,2],[6,9],[7,10],
+  [8,3],[8,4],[1,11],[2,12],[3,13],[4,14],
+  [9,14],[11,5],[12,10],[13,8],[14,8],
+];
+const adj=Array.from({length:NODES.length},()=>[]);
+EDGES.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a);});
+const edgeOf={};
+EDGES.forEach(([a,b],i)=>{(edgeOf[a]=edgeOf[a]||{})[b]=i;(edgeOf[b]=edgeOf[b]||{})[a]=i;});
+function nodeDist(a,b){return Math.hypot(NODES[a][0]-NODES[b][0],NODES[a][1]-NODES[b][1]);}
+function bfs(start,goal){
+  if(start===goal)return[start];
+  const dist=new Float64Array(NODES.length).fill(Infinity);
+  const prev=new Int8Array(NODES.length).fill(-1);
+  dist[start]=0; const open=[{n:start,d:0}];
+  while(open.length){
+    open.sort((a,b)=>a.d-b.d); const{n}=open.shift();
+    if(n===goal){const path=[];let c=goal;while(c!==-1){path.unshift(c);c=prev[c];}return path;}
+    for(const nb of adj[n]){const nd=dist[n]+nodeDist(n,nb);if(nd<dist[nb]){dist[nb]=nd;prev[nb]=n;open.push({n:nb,d:nd});}}
+  }
+  return[start];
+}
+const DEST=[
+  {node:0,label:'square',  hue:0,  sat:0,  lit:85},
+  {node:1,label:'market',  hue:28, sat:85, lit:65},
+  {node:2,label:'café',    hue:45, sat:80, lit:65},
+  {node:3,label:'park',    hue:140,sat:60, lit:55},
+  {node:4,label:'workshop',hue:185,sat:70, lit:60},
+  {node:9,label:'library', hue:265,sat:65, lit:65},
+  {node:10,label:'garden', hue:95, sat:60, lit:55},
+];
+function destColor(d,alpha){return d.sat===0?`rgba(190,215,236,${alpha})`:`hsla(${d.hue},${d.sat}%,${d.lit}%,${alpha})`;}
+const pathCache={};
+DEST.forEach(d=>{pathCache[d.node]={};for(let i=0;i<NODES.length;i++)pathCache[d.node][i]=bfs(i,d.node);});
+const heatmap=new Float32Array(EDGES.length);
+function lcg(seed){let s=seed|0;return()=>{s=Math.imul(s,1664525)+1013904223;return(s>>>0)/4294967296;};}
+const cityN=80, agents=[];
+function mkAgent(seed){
+  const rng=lcg(seed*97+13), start=Math.floor(rng()*NODES.length);
+  let di;do{di=Math.floor(rng()*DEST.length);}while(DEST[di].node===start);
+  const dest=DEST[di], path=pathCache[dest.node][start], steps=path.slice(1);
+  return{fromNode:start,toNode:steps.length>0?steps[0]:start,path:steps.slice(1),
+    t:rng()*0.9,speed:0.10+rng()*0.06,dest,restTimer:0,
+    jx:(rng()-0.5)*9,jy:(rng()-0.5)*9,rng};
+}
+for(let i=0;i<cityN;i++) agents.push(mkAgent(i));
+let lens=null, lensAge=0, cityLast=performance.now();
+const LENS_LIFE=4.0;
+canvas.addEventListener('click', e=>{
+  if(activeScene!==2) return;
+  const r=canvas.getBoundingClientRect();
+  lens={x:e.clientX-r.left,y:e.clientY-r.top}; lensAge=0;
+});
+function sx2(rx){return MX+rx*(cv_W-2*MX);}
+function sy2(ry){return MY+ry*(cv_H-2*MY);}
+function ns(n){return{x:sx2(NODES[n][0]),y:sy2(NODES[n][1])};}
+
+function cityDraw(now) {
+  const dt=Math.min((now-cityLast)/1000,0.05); cityLast=now;
+  if(lens)lensAge+=dt;
+  const lensAlive=lens&&lensAge<LENS_LIFE, lensA=lensAlive?Math.max(0,1-lensAge/LENS_LIFE):0;
+  const traffic=new Uint8Array(EDGES.length);
+  for(const ag of agents){
+    if(ag.restTimer>0){ag.restTimer-=dt;continue;}
+    const edgeLen=nodeDist(ag.fromNode,ag.toNode)||0.001;
+    ag.t+=(ag.speed*dt)/edgeLen;
+    const ei=(edgeOf[ag.fromNode]||{})[ag.toNode];
+    if(ei!==undefined)traffic[ei]++;
+    if(ag.t>=1){
+      ag.fromNode=ag.toNode; ag.t=0;
+      if(ag.path.length>0){ag.toNode=ag.path.shift();}
+      else{
+        ag.restTimer=1.5+ag.rng()*4.0;
+        let di;do{di=Math.floor(ag.rng()*DEST.length);}while(DEST[di].node===ag.fromNode);
+        ag.dest=DEST[di];
+        const p=pathCache[ag.dest.node][ag.fromNode].slice(1);
+        ag.toNode=p.length>0?p[0]:ag.fromNode; ag.path=p.slice(1);
+        ag.jx=(ag.rng()-0.5)*9; ag.jy=(ag.rng()-0.5)*9;
+      }
+    }
+  }
+  for(let e=0;e<EDGES.length;e++) heatmap[e]=heatmap[e]*0.994+(traffic[e]>0?traffic[e]*0.016:0);
+  ctx.fillStyle='rgba(2,2,10,0.86)'; ctx.fillRect(0,0,cv_W,cv_H);
+  const heatMax=Math.max(...heatmap,0.5);
+  ctx.lineCap='round';
+  for(let e=0;e<EDGES.length;e++){
+    const[a,b]=EDGES[e],pA=ns(a),pB=ns(b),heat=heatmap[e]/heatMax;
+    ctx.beginPath();ctx.moveTo(pA.x,pA.y);ctx.lineTo(pB.x,pB.y);
+    ctx.strokeStyle=`rgba(80,70,140,${0.18+heat*0.12})`;ctx.lineWidth=3+heat*4;ctx.stroke();
+  }
+  for(let e=0;e<EDGES.length;e++){
+    const[a,b]=EDGES[e],pA=ns(a),pB=ns(b),heat=heatmap[e]/heatMax;
+    if(heat<0.04)continue;
+    ctx.beginPath();ctx.moveTo(pA.x,pA.y);ctx.lineTo(pB.x,pB.y);
+    ctx.strokeStyle=`rgba(170,155,255,${heat*0.55})`;ctx.lineWidth=1+heat*2.5;ctx.stroke();
+  }
+  for(const d of DEST){
+    const{x,y}=ns(d.node),isSquare=d.node===0;
+    const gr=ctx.createRadialGradient(x,y,0,x,y,isSquare?36:22);
+    gr.addColorStop(0,destColor(d,isSquare?0.22:0.16)); gr.addColorStop(1,destColor(d,0));
+    ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,isSquare?36:22,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(x,y,isSquare?8:5.5,0,Math.PI*2);
+    ctx.fillStyle=destColor(d,0.75);ctx.fill();
+    ctx.fillStyle=destColor(d,0.38);ctx.font=`${isSquare?10:9}px Georgia,serif`;
+    ctx.textAlign='center';ctx.fillText(d.label,x,y+19);
+  }
+  if(lensAlive){
+    const pulse=0.5+0.5*Math.sin(lensAge*7);
+    ctx.beginPath();ctx.arc(lens.x,lens.y,22+pulse*9,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(200,195,255,${lensA*0.30})`;ctx.lineWidth=1;ctx.stroke();
+  }
+  for(const ag of agents){
+    if(ag.restTimer>0){
+      const{x,y}=ns(ag.fromNode);
+      const near=lensAlive&&Math.hypot(x+ag.jx-lens.x,y+ag.jy-lens.y)<55;
+      ctx.beginPath();ctx.arc(x+ag.jx,y+ag.jy,near?2.8:1.8,0,Math.PI*2);
+      ctx.fillStyle=destColor(ag.dest,near?0.95:0.45);ctx.fill();
+    } else {
+      const pF=ns(ag.fromNode),pT=ns(ag.toNode);
+      const ax=pF.x+(pT.x-pF.x)*ag.t, ay=pF.y+(pT.y-pF.y)*ag.t;
+      const near=lensAlive&&Math.hypot(ax-lens.x,ay-lens.y)<55;
+      ctx.beginPath();ctx.arc(ax,ay,near?3.2:2.2,0,Math.PI*2);
+      ctx.fillStyle=destColor(ag.dest,near?0.98:0.85);ctx.fill();
+    }
+  }
+  const moving=agents.filter(a=>a.restTimer<=0).length;
+  ctx.fillStyle='rgba(170,165,210,0.16)';ctx.font='9px Courier New,monospace';
+  ctx.textAlign='left';ctx.fillText(`${moving} in transit  ${cityN-moving} at rest`,16,cv_H-62);
+}
+
+// ── Init ──────────────────────────────────────────────────────
+resize();
+lifeInit();
+document.getElementById('ruleBtn').textContent=RULE_NAMES[0];
+updateQuote();
+setScene(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Light &mdash; Claude Sonnet 4.6</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #04030a; }
+canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+.ui {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.top { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 18px; }
+.s46-mark {
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(240, 240, 180, 0.15);
+  font-family: Georgia, serif; font-size: 10px; letter-spacing: 0.07em;
+}
+.back-link {
+  font-family: -apple-system, sans-serif; font-size: 11px;
+  color: rgba(240, 240, 180, 0.12); letter-spacing: 0.05em;
+  pointer-events: auto; text-decoration: none;
+}
+.back-link:hover { color: rgba(240, 240, 180, 0.4); }
+.bottom {
+  padding: 20px 24px 24px;
+  background: linear-gradient(to top, rgba(4,3,10,0.78) 0%, transparent 100%);
+}
+.caption {
+  font-family: Georgia, serif; font-style: italic;
+  font-size: clamp(12px, 2vw, 15px);
+  color: rgba(240, 240, 180, 0.35);
+  letter-spacing: 0.03em; line-height: 1.65;
+  max-width: 480px;
+}
+.hint {
+  margin-top: 7px;
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  color: rgba(240, 240, 180, 0.15); letter-spacing: 0.08em;
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui">
+  <div class="top">
+    <div class="s46-mark">
+      <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+        <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6"
+              stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+      <span>4.6</span>
+    </div>
+    <a class="back-link" href="../index.html">&#8592; collection</a>
+  </div>
+  <div class="bottom">
+    <div class="caption">white is not one thing. the prism already knew.</div>
+    <div class="hint">MOVE MOUSE (OR TOUCH) TO AIM THE BEAM</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  draw();
+}
+
+// ── Vector helpers ────────────────────────────────────────────────
+function add(a, b) { return { x: a.x + b.x, y: a.y + b.y }; }
+function sub(a, b) { return { x: a.x - b.x, y: a.y - b.y }; }
+function scale(a, s) { return { x: a.x * s, y: a.y * s }; }
+function dot(a, b) { return a.x * b.x + a.y * b.y; }
+function len2(a) { return Math.sqrt(a.x * a.x + a.y * a.y); }
+function norm(a) { const l = len2(a); return { x: a.x / l, y: a.y / l }; }
+
+// ── Optics ───────────────────────────────────────────────────────
+// Refractive index: Cauchy approximation. lambda in nm.
+// n_violet(400) ≈ 1.544, n_red(700) ≈ 1.481. Gives ~5.4 deg spread.
+function refIdx(wl) {
+  return 1.45 + 1.5e4 / (wl * wl);
+}
+
+// Snell's law refraction.
+// d: incident direction (unit vector, pointing TOWARD the surface).
+// nOut: outward surface normal (unit vector, pointing TOWARD the incident medium).
+// n1: incident medium index, n2: transmitted medium index.
+// Returns refracted unit direction, or null on TIR.
+function refract(d, nOut, n1, n2) {
+  const cosI = -dot(d, nOut); // positive when ray approaches from outside
+  if (cosI < 0) return null;  // ray from wrong side
+  const sinI2 = 1.0 - cosI * cosI;
+  const eta = n1 / n2;
+  const sinT2 = eta * eta * sinI2;
+  if (sinT2 >= 1.0) return null; // TIR
+  const cosT = Math.sqrt(1.0 - sinT2);
+  return norm({
+    x: eta * d.x + (eta * cosI - cosT) * nOut.x,
+    y: eta * d.y + (eta * cosI - cosT) * nOut.y,
+  });
+}
+
+// Ray-segment intersection. Returns t >= 0 along ray d from origin o.
+// p..q is the segment. Returns null if no hit or hit is outside segment.
+function raySegment(o, d, p, q) {
+  const e = sub(q, p);
+  const denom = d.x * e.y - d.y * e.x;
+  if (Math.abs(denom) < 1e-9) return null;
+  const t = ((p.x - o.x) * e.y - (p.y - o.y) * e.x) / denom;
+  const s = ((p.x - o.x) * d.y - (p.y - o.y) * d.x) / denom;
+  if (t < 1e-6 || s < -1e-6 || s > 1.0 + 1e-6) return null;
+  return t;
+}
+
+// Wavelength (nm) to RGB, with intensity roll-off at spectrum edges.
+function wlColor(wl, alpha) {
+  let r = 0, g = 0, b = 0;
+  if (wl >= 380 && wl < 440) { r = (440 - wl) / 60; b = 1; }
+  else if (wl < 490) { g = (wl - 440) / 50; b = 1; }
+  else if (wl < 510) { g = 1; b = (510 - wl) / 20; }
+  else if (wl < 580) { r = (wl - 510) / 70; g = 1; }
+  else if (wl < 645) { r = 1; g = (645 - wl) / 65; }
+  else if (wl <= 700) { r = 1; }
+  const edge = wl < 420 ? (wl - 380) / 40 : wl > 680 ? (700 - wl) / 20 : 1;
+  const A = (alpha ?? 1) * Math.max(0, Math.min(1, edge));
+  return `rgba(${Math.round(r*255)},${Math.round(g*255)},${Math.round(b*255)},${A.toFixed(3)})`;
+}
+
+// ── Scene ─────────────────────────────────────────────────────────
+let mouseY = 0.5; // normalised 0-1
+
+function getPrism() {
+  const S = Math.min(W, H) * 0.38;
+  const h = S * Math.sqrt(3) / 2;
+  const cx = W * 0.44, cy = H * 0.5;
+  // Equilateral triangle, apex at top (screen y increases downward)
+  const A = { x: cx,         y: cy - h * 2 / 3 }; // apex
+  const B = { x: cx - S / 2, y: cy + h / 3 };     // bottom-left
+  const C = { x: cx + S / 2, y: cy + h / 3 };     // bottom-right
+  return { A, B, C };
+}
+
+function faceNormals(A, B, C) {
+  // Left face AB: direction from A toward B
+  const lDir = norm(sub(B, A));
+  // Rotate 90° CCW in screen space: (-y, x) — points AWAY from interior (left-outward)
+  const leftNorm = { x: -lDir.y, y: lDir.x };
+
+  // Right face AC: direction from A toward C
+  const rDir = norm(sub(C, A));
+  // Rotate 90° CW in screen space: (y, -x) — points AWAY from interior (right-outward)
+  const rightNorm = { x: rDir.y, y: -rDir.x };
+
+  return { leftNorm, rightNorm };
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#04030a';
+  ctx.fillRect(0, 0, W, H);
+
+  const { A, B, C } = getPrism();
+  const { leftNorm, rightNorm } = faceNormals(A, B, C);
+
+  // Beam direction: gives theta_i = 50 deg at the left face.
+  // Left face inward normal ≈ (0.866, 0.5) pointing right+down.
+  // Beam at 50 deg from this normal means beam goes right+UP at 20 deg above horizontal.
+  // d = (cos(20°), -sin(20°)) = (0.9397, -0.3420) in screen coords (y-down).
+  const beamDir = { x: 0.9397, y: -0.3420 };
+
+  // Entry point slides along left face with mouse
+  const frac = 0.15 + mouseY * 0.70;
+  const entryPt = add(A, scale(sub(B, A), frac));
+
+  // Beam origin: back-project to left edge of screen
+  const tBack = entryPt.x / beamDir.x; // t such that origin.x + t*dx = entryPt.x
+  const beamOrigin = sub(entryPt, scale(beamDir, tBack));
+
+  // ── 24 wavelengths, violet to red ────────────────────────────
+  const N_WL = 24;
+  const wavelengths = Array.from({ length: N_WL }, (_, i) =>
+    400 + i * (700 - 400) / (N_WL - 1));
+
+  for (const wl of wavelengths) {
+    const n = refIdx(wl);
+
+    // Refraction at left face (air → glass)
+    const d1 = refract(beamDir, leftNorm, 1.0, n);
+    if (!d1) continue;
+
+    const P1 = entryPt;
+
+    // Intersection of refracted ray with right face (A..C)
+    const tExit = raySegment(P1, d1, A, C);
+    if (tExit === null) continue;
+    const P2 = add(P1, scale(d1, tExit));
+
+    // Refraction at right face (glass → air)
+    // The outward normal of the right face points TOWARD air (outside the prism).
+    // For glass→air, the "nOut" pointing toward the incident medium (glass) is -rightNorm.
+    const d2 = refract(d1, { x: -rightNorm.x, y: -rightNorm.y }, n, 1.0);
+    if (!d2) continue;
+
+    const farDist = W + H;
+    const P3 = add(P2, scale(d2, farDist));
+
+    // Draw with glow
+    ctx.save();
+    ctx.lineCap = 'round';
+
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = wlColor(wl, 0.06);
+    ctx.beginPath();
+    ctx.moveTo(P2.x, P2.y);
+    ctx.lineTo(P3.x, P3.y);
+    ctx.stroke();
+
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = wlColor(wl, 0.85);
+    ctx.beginPath();
+    ctx.moveTo(P2.x, P2.y);
+    ctx.lineTo(P3.x, P3.y);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // ── Incoming white beam ───────────────────────────────────────
+  ctx.save();
+  ctx.lineCap = 'round';
+
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = 'rgba(255,255,220,0.05)';
+  ctx.beginPath();
+  ctx.moveTo(beamOrigin.x, beamOrigin.y);
+  ctx.lineTo(entryPt.x, entryPt.y);
+  ctx.stroke();
+
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(255,255,230,0.92)';
+  ctx.beginPath();
+  ctx.moveTo(beamOrigin.x, beamOrigin.y);
+  ctx.lineTo(entryPt.x, entryPt.y);
+  ctx.stroke();
+
+  ctx.restore();
+
+  // ── Prism ─────────────────────────────────────────────────────
+  ctx.save();
+
+  const grad = ctx.createLinearGradient(A.x, A.y, B.x, B.y);
+  grad.addColorStop(0,   'rgba(100,160,220,0.08)');
+  grad.addColorStop(0.5, 'rgba(140,200,240,0.13)');
+  grad.addColorStop(1,   'rgba(80,120,200,0.06)');
+  ctx.beginPath();
+  ctx.moveTo(A.x, A.y);
+  ctx.lineTo(B.x, B.y);
+  ctx.lineTo(C.x, C.y);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(180,220,255,0.30)';
+  ctx.shadowBlur = 12;
+  ctx.shadowColor = 'rgba(140,200,255,0.35)';
+  ctx.stroke();
+
+  for (const pt of [A, B, C]) {
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(200,230,255,0.45)';
+    ctx.shadowBlur = 0;
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// ── Interaction ───────────────────────────────────────────────────
+function updateMouse(e) {
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  mouseY = Math.max(0, Math.min(1, clientY / H));
+  draw();
+}
+
+window.addEventListener('mousemove', updateMouse);
+window.addEventListener('touchmove', e => { e.preventDefault(); updateMouse(e); }, { passive: false });
+
+resize();
+window.addEventListener('resize', resize);
+</script>
+</body>
+</html>

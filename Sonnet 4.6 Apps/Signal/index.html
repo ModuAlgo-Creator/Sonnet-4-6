@@ -1,0 +1,68 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signal</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="s46-mark"><svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true"><path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span>4.6</span></div>
+<canvas id="c"></canvas>
+
+<div class="hud">
+  <div class="title-box">Signal</div>
+  <div class="hud-left">
+    <div class="stat">
+      <div class="stat-label">Signals</div>
+      <div class="stat-val live" id="sigCount">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Decoded</div>
+      <div class="stat-val" id="decoded">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Interference</div>
+      <div class="stat-val" id="noise">Low</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Score</div>
+      <div class="stat-val" id="score">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Time</div>
+      <div class="stat-val" id="timeLeft">3:00</div>
+    </div>
+  </div>
+  <div class="hud-right">
+    <button class="btn" onclick="togglePause()">Pause</button>
+    <button class="btn" onclick="restart()">New Field</button>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <div class="log" id="log">Scanning for signals...</div>
+  <div class="scanner-bar" id="scanner"></div>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <div class="overlay-box">
+    <h2>Signal</h2>
+    <p>Signals appear across the field. Click a signal to begin decoding it. Hold it long enough to decode the message. Some signals are strong and clear — others are weak, drifting, buried in noise.<br><br>The longer you hold, the clearer the picture. But signals fade. And new interference arrives.</p>
+    <button class="big-btn" onclick="startGame()">Begin</button>
+    <div class="keys">Click — start decoding · Hold — maintain lock · Move away — lose lock<br>Stronger signals take longer but score more</div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endOverlay">
+  <div class="overlay-box">
+    <h2 id="endTitle">Field Clear</h2>
+    <p id="endMsg">All signals decoded.</p>
+    <button class="big-btn" onclick="restart()">New Field</button>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<a href="../index.html" style="position:fixed;top:14px;left:84px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+</body>
+</html>

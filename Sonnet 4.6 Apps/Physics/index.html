@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Physics &mdash; Claude Sonnet 4.6</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #030206; }
+canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
+.top {
+  position: fixed; top: 0; left: 0; right: 0;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  padding: 14px 18px; pointer-events: none; z-index: 20;
+}
+.s46-mark {
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(255,255,255,0.11);
+  font-family: Georgia, serif; font-size: 10px; letter-spacing: 0.07em;
+}
+.tabs {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 22px; pointer-events: auto; top: 15px;
+}
+.tab-btn {
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: rgba(255,255,255,0.14);
+  background: none; border: none; cursor: pointer; padding: 2px 0;
+  transition: color 0.3s;
+}
+.tab-btn.active { color: rgba(255,255,255,0.52); }
+.tab-btn:hover  { color: rgba(255,255,255,0.32); }
+.back-link {
+  font-family: -apple-system, sans-serif; font-size: 11px;
+  color: rgba(255,255,255,0.10); letter-spacing: 0.05em;
+  pointer-events: auto; text-decoration: none; transition: color 0.3s;
+}
+.back-link:hover { color: rgba(255,255,255,0.32); }
+.bottom {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  padding: 20px 24px 24px;
+  background: linear-gradient(to top, rgba(0,0,0,0.60) 0%, transparent 100%);
+  pointer-events: none; z-index: 10;
+}
+.caption {
+  font-family: Georgia, serif; font-style: italic;
+  font-size: clamp(12px, 2vw, 15px);
+  color: rgba(255,255,255,0.28);
+  letter-spacing: 0.03em; line-height: 1.65;
+  max-width: 520px;
+}
+.hint {
+  margin-top: 7px;
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  color: rgba(255,255,255,0.14); letter-spacing: 0.08em;
+}
+.elapsed {
+  position: fixed; top: 40px; right: 20px;
+  font-family: Georgia, serif; font-size: 10px;
+  color: rgba(180,100,60,0.18); letter-spacing: 0.08em;
+  pointer-events: none; z-index: 10;
+}
+.legend {
+  display: flex; gap: 18px; margin-top: 9px;
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.08em; color: rgba(220,160,100,0.22);
+}
+.legend-a { color: rgba(255,170,70,0.55); }
+.legend-b { color: rgba(60,220,210,0.55); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="top">
+  <div class="s46-mark">
+    <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+      <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6"
+            stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>
+    <span>4.6</span>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-idx="0">Waves</button>
+    <button class="tab-btn"        data-idx="1">Gravity</button>
+    <button class="tab-btn"        data-idx="2">Chaos</button>
+  </div>
+  <a class="back-link" href="../index.html">&#8592; collection</a>
+</div>
+
+<div class="bottom">
+  <div class="caption" id="caption">each alone makes circles. together they make something neither makes alone.</div>
+  <div class="hint" id="hint">CLICK TO ADD A SOURCE &nbsp;&middot;&nbsp; DRAG TO MOVE &nbsp;&middot;&nbsp; UP TO 5 SOURCES</div>
+  <div class="legend" id="legend" style="display:none">
+    <span class="legend-a">&#9632; A</span>
+    <span class="legend-b">&#9632; B</span>
+  </div>
+</div>
+<div class="elapsed" id="elapsed" style="display:none"></div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+let W, H;
+
+// ── Scenes ────────────────────────────────────────────────────────
+let activeScene = 0;
+let rafId = null;
+
+const CAPTIONS = [
+  'each alone makes circles. together they make something neither makes alone.',
+  '',
+  'two pendulums. one milliradian apart at the start. that is enough.'
+];
+const HINTS = [
+  'CLICK TO ADD A SOURCE  ·  DRAG TO MOVE  ·  UP TO 5 SOURCES',
+  'CLICK TO PLACE MASS  ·  DRAG TO GIVE VELOCITY  ·  EVERYTHING PULLS EVERYTHING',
+  ''
+];
+
+function setScene(idx) {
+  activeScene = idx;
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+  document.getElementById('caption').textContent = CAPTIONS[idx];
+  document.getElementById('hint').textContent    = HINTS[idx];
+  document.getElementById('hint').style.display  = idx===2 ? 'none' : '';
+  document.getElementById('legend').style.display = idx===2 ? 'flex' : 'none';
+  document.getElementById('elapsed').style.display = idx===2 ? '' : 'none';
+  if (idx===0) { wavesT=0; wavesLast=performance.now(); }
+  if (idx===1) gravityLast=performance.now();
+  if (idx===2) {
+    // Update prev positions so trace doesn't jump on return
+    const pA=chaosTip(stateA); const pB=chaosTip(stateB);
+    prevA={x:pA.x2,y:pA.y2}; prevB={x:pB.x2,y:pB.y2};
+  }
+  if (rafId) cancelAnimationFrame(rafId);
+  loop();
+}
+
+document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>setScene(+b.dataset.idx)));
+document.addEventListener('keydown', e=>{
+  if(e.key==='ArrowLeft')setScene((activeScene+2)%3);
+  if(e.key==='ArrowRight')setScene((activeScene+1)%3);
+});
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  // Waves offscreen
+  const scale2 = Math.max(2,Math.ceil(Math.sqrt(W*H/WAVES_RENDER_PX)));
+  wavesScale = scale2;
+  wavesOff = document.createElement('canvas');
+  wavesOff.width  = Math.ceil(W/wavesScale);
+  wavesOff.height = Math.ceil(H/wavesScale);
+  wavesOffCtx = wavesOff.getContext('2d');
+  // Chaos trace offscreen
+  if (!chaosTrace) {
+    chaosTrace = document.createElement('canvas');
+    chaosTraceCtx = chaosTrace.getContext('2d');
+  }
+  chaosTrace.width = W; chaosTrace.height = H;
+  chaosTraceCtx.clearRect(0,0,W,H);
+  // Chaos geometry
+  CX=W/2; CY=H*0.28; ARM=Math.min(W,H)*0.22;
+  // Gravity
+  if(!bodies.length) initBodies();
+}
+window.addEventListener('resize', ()=>{
+  resize();
+  if(activeScene===2) chaosReset();
+});
+
+function loop(now = performance.now()) {
+  if(activeScene===0) wavesDraw(now);
+  else if(activeScene===1) gravityDraw(now);
+  else chaosDraw(now);
+  rafId = requestAnimationFrame(loop);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SCENE 0: WAVES
+// ═══════════════════════════════════════════════════════════════
+const WAVES_RENDER_PX = 110000;
+const LAMBDA = 58, K = 2*Math.PI/LAMBDA, OMEGA = 2*Math.PI*0.55;
+let wavesT=0, wavesLast=0, wavesScale=1;
+let wavesOff, wavesOffCtx;
+let wSources=[], wDragging=null;
+
+function wavesInitSources() {
+  wSources=[{x:W*0.37,y:H*0.5},{x:W*0.63,y:H*0.5}];
+}
+
+function wavesDraw(now) {
+  const rW=wavesOff.width, rH=wavesOff.height;
+  const img=wavesOffCtx.createImageData(rW,rH);
+  const d=img.data, sx=W/rW, sy=H/rH, n=wSources.length;
+  for(let ry=0;ry<rH;ry++) for(let rx=0;rx<rW;rx++){
+    const wx=rx*sx,wy=ry*sy;
+    let amp=0;
+    for(let i=0;i<n;i++){
+      const src=wSources[i],r=Math.sqrt((wx-src.x)**2+(wy-src.y)**2);
+      amp+=(1/(1+r*0.012))*Math.sin(K*r-OMEGA*wavesT);
+    }
+    const a=n>0?amp/n:0;
+    const pos=a>0?a*a:0, neg=a<0?a*a:0;
+    const idx=(ry*rW+rx)*4;
+    d[idx]=pos*255; d[idx+1]=pos*155+neg*185; d[idx+2]=neg*240; d[idx+3]=255;
+  }
+  wavesOffCtx.putImageData(img,0,0);
+  ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='medium';
+  ctx.drawImage(wavesOff,0,0,W,H);
+  for(const src of wSources){
+    const grd=ctx.createRadialGradient(src.x,src.y,0,src.x,src.y,28);
+    grd.addColorStop(0,'rgba(255,235,140,0.70)'); grd.addColorStop(0.4,'rgba(255,200,80,0.25)'); grd.addColorStop(1,'rgba(255,200,80,0)');
+    ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(src.x,src.y,28,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,248,200,0.95)'; ctx.beginPath(); ctx.arc(src.x,src.y,4.5,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(255,235,140,0.35)'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(src.x,src.y,11,0,Math.PI*2); ctx.stroke();
+  }
+  wavesT+=Math.min((now-wavesLast)/1000,0.1); wavesLast=now;
+}
+
+function wavesGetPos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+
+canvas.addEventListener('pointerdown', e=>{
+  if(activeScene!==0) return;
+  e.preventDefault();
+  const pt=wavesGetPos(e);
+  let nearest=null,nearDist=30;
+  for(const src of wSources){const d=Math.hypot(pt.x-src.x,pt.y-src.y);if(d<nearDist){nearest=src;nearDist=d;}}
+  if(nearest){wDragging=nearest;}
+  else if(wSources.length<5){const s={x:pt.x,y:pt.y};wSources.push(s);wDragging=s;}
+},{passive:false});
+canvas.addEventListener('pointermove', e=>{
+  if(activeScene!==0||!wDragging) return;
+  const pt=wavesGetPos(e); wDragging.x=pt.x; wDragging.y=pt.y;
+},{passive:true});
+canvas.addEventListener('pointerup', ()=>{wDragging=null;});
+canvas.addEventListener('pointercancel', ()=>{wDragging=null;});
+
+// ═══════════════════════════════════════════════════════════════
+// SCENE 1: GRAVITY
+// ═══════════════════════════════════════════════════════════════
+const GRAV_G=600, SOFTENING2=400, GRAV_DT=0.016, SUBSTEPS=4, MAX_TRAIL=80;
+const GRAV_STARS=Array.from({length:220},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.1+0.2,a:0.08+Math.random()*0.22}));
+let bodies=[], gravNextId=0, gravityLast=0, gravTrailTick=0, gravDrag=null;
+
+function hueFromMass(mass){return mass<60?210+(60-mass)*1.4:38+(mass-60)*0.25;}
+function makeBody(x,y,vx,vy,mass){
+  return{id:gravNextId++,x,y,vx:vx||0,vy:vy||0,mass,radius:Math.sqrt(mass)*1.9,hue:hueFromMass(mass),trail:[],flash:1};
+}
+function initBodies(){
+  bodies=[]; const cx=W/2,cy=H/2;
+  bodies.push(makeBody(cx,cy,0,0,280));
+  const configs=[{dist:90,mass:8},{dist:130,mass:18},{dist:170,mass:6},{dist:210,mass:25},{dist:255,mass:10},{dist:300,mass:14},{dist:155,mass:5},{dist:230,mass:7}];
+  for(let i=0;i<configs.length;i++){
+    const{dist,mass}=configs[i], angle=(i/configs.length)*Math.PI*2+Math.random()*0.4;
+    const x=cx+Math.cos(angle)*dist, y=cy+Math.sin(angle)*dist;
+    const v=Math.sqrt(GRAV_G*280/dist)*(0.85+Math.random()*0.2);
+    bodies.push(makeBody(x,y,-Math.sin(angle)*v,Math.cos(angle)*v,mass));
+  }
+}
+function gravIntegrate(dt){
+  const n=bodies.length,ax=new Float64Array(n),ay=new Float64Array(n);
+  for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
+    const dx=bodies[j].x-bodies[i].x,dy=bodies[j].y-bodies[i].y;
+    const dist2=dx*dx+dy*dy+SOFTENING2,dist=Math.sqrt(dist2),f=GRAV_G/dist2;
+    ax[i]+=f*bodies[j].mass*dx/dist; ay[i]+=f*bodies[j].mass*dy/dist;
+    ax[j]-=f*bodies[i].mass*dx/dist; ay[j]-=f*bodies[i].mass*dy/dist;
+  }
+  for(let i=0;i<n;i++){const b=bodies[i];b.vx+=ax[i]*dt;b.vy+=ay[i]*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;}
+}
+function gravMerge(){
+  const remove=new Set();
+  for(let i=0;i<bodies.length;i++){
+    if(remove.has(i))continue;
+    for(let j=i+1;j<bodies.length;j++){
+      if(remove.has(j))continue;
+      const dx=bodies[j].x-bodies[i].x,dy=bodies[j].y-bodies[i].y;
+      if(Math.sqrt(dx*dx+dy*dy)<bodies[i].radius+bodies[j].radius){
+        const m=bodies[i].mass+bodies[j].mass;
+        bodies[i].vx=(bodies[i].vx*bodies[i].mass+bodies[j].vx*bodies[j].mass)/m;
+        bodies[i].vy=(bodies[i].vy*bodies[i].mass+bodies[j].vy*bodies[j].mass)/m;
+        bodies[i].x =(bodies[i].x *bodies[i].mass+bodies[j].x *bodies[j].mass)/m;
+        bodies[i].y =(bodies[i].y *bodies[i].mass+bodies[j].y *bodies[j].mass)/m;
+        bodies[i].mass=m; bodies[i].radius=Math.sqrt(m)*1.9; bodies[i].hue=hueFromMass(m); bodies[i].flash=2.8;
+        remove.add(j);
+      }
+    }
+  }
+  if(remove.size) bodies=bodies.filter((_,i)=>!remove.has(i));
+}
+
+function gravityDraw(now) {
+  const sub=GRAV_DT/SUBSTEPS;
+  for(let s=0;s<SUBSTEPS;s++) gravIntegrate(sub);
+  gravMerge();
+  gravTrailTick++;
+  if(gravTrailTick%2===0) for(const b of bodies){b.trail.push({x:b.x,y:b.y});if(b.trail.length>MAX_TRAIL)b.trail.shift();}
+  ctx.fillStyle='#03020a'; ctx.fillRect(0,0,W,H);
+  for(const s of GRAV_STARS){ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(215,210,255,${s.a})`;ctx.fill();}
+  for(const b of bodies){
+    const len=b.trail.length; if(len<2) continue;
+    for(let i=1;i<len;i++){
+      ctx.beginPath();ctx.moveTo(b.trail[i-1].x,b.trail[i-1].y);ctx.lineTo(b.trail[i].x,b.trail[i].y);
+      ctx.strokeStyle=`hsla(${b.hue},55%,70%,${(i/len)*0.22})`;ctx.lineWidth=0.7+(i/len)*0.6;ctx.stroke();
+    }
+  }
+  for(const b of bodies){
+    const bri=Math.min(b.flash,2.8),gR=b.radius*2.8+(bri>1?22:0);
+    const g=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,gR);
+    g.addColorStop(0,`hsla(${b.hue},70%,90%,${0.35*bri})`);
+    g.addColorStop(0.4,`hsla(${b.hue},60%,70%,${0.12*bri})`);
+    g.addColorStop(1,`hsla(${b.hue},50%,55%,0)`);
+    ctx.beginPath();ctx.arc(b.x,b.y,gR,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+    ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);
+    ctx.fillStyle=`hsla(${b.hue},70%,90%,${Math.min(0.95,bri*0.65)})`;ctx.fill();
+    if(b.flash>1)b.flash=Math.max(1,b.flash-0.055);
+  }
+  if(gravDrag&&gravDrag.end){
+    const dx=gravDrag.end.x-gravDrag.start.x,dy=gravDrag.end.y-gravDrag.start.y;
+    const spd=Math.sqrt(dx*dx+dy*dy),mass=12+Math.min(spd*0.45,90),r=Math.sqrt(mass)*1.9;
+    ctx.beginPath();ctx.arc(gravDrag.start.x,gravDrag.start.y,r,0,Math.PI*2);
+    ctx.strokeStyle='rgba(200,190,255,0.28)';ctx.lineWidth=1;ctx.stroke();
+    if(spd>4){ctx.beginPath();ctx.moveTo(gravDrag.start.x,gravDrag.start.y);ctx.lineTo(gravDrag.start.x+dx,gravDrag.start.y+dy);ctx.strokeStyle='rgba(200,190,255,0.14)';ctx.lineWidth=1;ctx.stroke();}
+  }
+  gravityLast=now;
+}
+
+function gravLaunch(sx,sy,ex,ey){
+  const dx=ex-sx,dy=ey-sy,spd=Math.sqrt(dx*dx+dy*dy),mass=12+Math.min(spd*0.45,90);
+  bodies.push(makeBody(sx,sy,dx*0.14,dy*0.14,mass));
+}
+canvas.addEventListener('mousedown', e=>{if(activeScene!==1)return; gravDrag={start:{x:e.clientX,y:e.clientY},end:null};});
+canvas.addEventListener('mousemove', e=>{if(activeScene!==1||!gravDrag)return; gravDrag.end={x:e.clientX,y:e.clientY};});
+canvas.addEventListener('mouseup', e=>{if(activeScene!==1||!gravDrag)return; gravLaunch(gravDrag.start.x,gravDrag.start.y,e.clientX,e.clientY); gravDrag=null;});
+canvas.addEventListener('mouseleave', ()=>{if(activeScene===1)gravDrag=null;});
+canvas.addEventListener('touchstart', e=>{if(activeScene!==1)return; e.preventDefault(); const t=e.touches[0]; gravDrag={start:{x:t.clientX,y:t.clientY},end:null};},{passive:false});
+canvas.addEventListener('touchmove', e=>{if(activeScene!==1||!gravDrag)return; e.preventDefault(); const t=e.touches[0]; gravDrag.end={x:t.clientX,y:t.clientY};},{passive:false});
+canvas.addEventListener('touchend', e=>{if(activeScene!==1||!gravDrag)return; e.preventDefault(); const t=e.changedTouches[0]; gravLaunch(gravDrag.start.x,gravDrag.start.y,t.clientX,t.clientY); gravDrag=null;},{passive:false});
+
+// ═══════════════════════════════════════════════════════════════
+// SCENE 2: CHAOS (Double pendulum)
+// ═══════════════════════════════════════════════════════════════
+let chaosTrace=null, chaosTraceCtx=null;
+let CX=0, CY=0, ARM=0;
+const CHAOS_G=6.0, CHAOS_DT=1/120, RESET_AFTER=90;
+let stateA, stateB, chaosSimTime=0, chaosResetTimer=0, prevA, prevB;
+
+function chaosDeriv([t1,t2,w1,w2]){
+  const sinD=Math.sin(t1-t2),cosD=Math.cos(t1-t2),denom=2-cosD*cosD;
+  const dw1=(-1.5*CHAOS_G*Math.sin(t1)-CHAOS_G*Math.sin(t1-2*t2)/2-sinD*(w2*w2+w1*w1*cosD))/denom;
+  const dw2=(sinD*(2*w1*w1+2*CHAOS_G*Math.cos(t1)+w2*w2*cosD))/denom;
+  return[w1,w2,dw1,dw2];
+}
+function chaosRk4(s,dt){
+  const k1=chaosDeriv(s);
+  const s2=s.map((v,i)=>v+k1[i]*dt/2), k2=chaosDeriv(s2);
+  const s3=s.map((v,i)=>v+k2[i]*dt/2), k3=chaosDeriv(s3);
+  const s4=s.map((v,i)=>v+k3[i]*dt),   k4=chaosDeriv(s4);
+  return s.map((v,i)=>v+(k1[i]+2*k2[i]+2*k3[i]+k4[i])*dt/6);
+}
+function chaosTip(s){
+  const x1=CX+ARM*Math.sin(s[0]),y1=CY+ARM*Math.cos(s[0]);
+  return{x1,y1,x2:x1+ARM*Math.sin(s[1]),y2:y1+ARM*Math.cos(s[1])};
+}
+function chaosReset(){
+  if(chaosTraceCtx) chaosTraceCtx.clearRect(0,0,W,H);
+  const base=[Math.PI*0.55,Math.PI*0.55,0,0];
+  stateA=[...base]; stateB=[base[0]+0.001,base[1],base[2],base[3]];
+  const pA=chaosTip(stateA),pB=chaosTip(stateB);
+  prevA={x:pA.x2,y:pA.y2}; prevB={x:pB.x2,y:pB.y2};
+  chaosSimTime=0; chaosResetTimer=0;
+}
+function drawArms(s,lineColor,dotColor){
+  const{x1,y1,x2,y2}=chaosTip(s);
+  ctx.save();ctx.strokeStyle=lineColor;ctx.lineWidth=1.4;ctx.globalAlpha=0.55;
+  ctx.beginPath();ctx.moveTo(CX,CY);ctx.lineTo(x1,y1);ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();
+  ctx.save();ctx.fillStyle='rgba(220,180,120,0.5)';ctx.beginPath();ctx.arc(CX,CY,3.5,0,Math.PI*2);ctx.fill();ctx.restore();
+  ctx.save();ctx.fillStyle=lineColor;ctx.globalAlpha=0.7;ctx.beginPath();ctx.arc(x1,y1,3,0,Math.PI*2);ctx.fill();ctx.restore();
+  ctx.save();ctx.fillStyle=dotColor;ctx.shadowBlur=10;ctx.shadowColor=dotColor;ctx.beginPath();ctx.arc(x2,y2,4,0,Math.PI*2);ctx.fill();ctx.restore();
+  return{x2,y2};
+}
+function chaosDraw(_now){
+  for(let i=0;i<2;i++){stateA=chaosRk4(stateA,CHAOS_DT);stateB=chaosRk4(stateB,CHAOS_DT);chaosSimTime+=CHAOS_DT;}
+  chaosResetTimer+=1/60;
+  if(chaosResetTimer>=RESET_AFTER) chaosReset();
+  ctx.fillStyle='#060309'; ctx.fillRect(0,0,W,H);
+  // Draw persistent trace
+  if(chaosTrace) ctx.drawImage(chaosTrace,0,0);
+  // Draw new trace segment onto trace canvas
+  const posA=chaosTip(stateA),posB=chaosTip(stateB);
+  const curA={x:posA.x2,y:posA.y2},curB={x:posB.x2,y:posB.y2};
+  if(chaosTraceCtx){
+    chaosTraceCtx.save();
+    chaosTraceCtx.strokeStyle='rgba(255,165,55,0.70)';chaosTraceCtx.lineWidth=1.1;chaosTraceCtx.globalAlpha=0.65;chaosTraceCtx.lineCap='round';
+    chaosTraceCtx.beginPath();chaosTraceCtx.moveTo(prevA.x,prevA.y);chaosTraceCtx.lineTo(curA.x,curA.y);chaosTraceCtx.stroke();
+    chaosTraceCtx.strokeStyle='rgba(50,215,200,0.70)';
+    chaosTraceCtx.beginPath();chaosTraceCtx.moveTo(prevB.x,prevB.y);chaosTraceCtx.lineTo(curB.x,curB.y);chaosTraceCtx.stroke();
+    chaosTraceCtx.restore();
+  }
+  prevA=curA; prevB=curB;
+  drawArms(stateA,'rgba(255,165,55,0.6)','rgba(255,200,100,0.95)');
+  drawArms(stateB,'rgba(50,215,200,0.6)','rgba(80,240,220,0.95)');
+  document.getElementById('elapsed').textContent=`${Math.floor(chaosSimTime)}s`;
+}
+
+// ── Init ──────────────────────────────────────────────────────
+resize();
+wavesInitSources();
+chaosReset();
+setScene(0);
+</script>
+</body>
+</html>

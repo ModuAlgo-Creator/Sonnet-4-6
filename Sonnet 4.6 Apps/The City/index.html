@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The City — Sonnet 4.6</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #02020a; overflow: hidden; }
+    canvas { display: block; position: fixed; top: 0; left: 0; }
+    .back { position: fixed; top: 14px; left: 16px; font: 11px Georgia, serif;
+            color: rgba(220,215,248,.22); text-decoration: none;
+            letter-spacing: .05em; z-index: 10; }
+    .back:hover { color: rgba(220,215,248,.5); }
+    .title { position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+             font: 11px Georgia, serif; color: rgba(220,215,248,.18);
+             letter-spacing: .15em; text-transform: uppercase;
+             z-index: 10; pointer-events: none; }
+    .caption { position: fixed; bottom: 24px; left: 50%;
+               transform: translateX(-50%);
+               font: italic 11px Georgia, serif; color: rgba(220,215,248,.18);
+               letter-spacing: .04em; z-index: 10; text-align: center;
+               pointer-events: none; white-space: normal; width: 90vw; }
+    .sig { position: fixed; bottom: 10px; right: 16px;
+           font: 10px Georgia, serif; color: rgba(220,215,248,.1);
+           pointer-events: none; z-index: 10; }
+  </style>
+</head>
+<body>
+<a class="back" href="../index.html">← collection</a>
+<div class="title">The City</div>
+<canvas id="cv"></canvas>
+<div class="caption">No one planned the busiest routes. Individual choices made the collective pattern.</div>
+<div class="sig">Sonnet 4.6</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   THE CITY — App 31
+   80 people. 7 destinations. No central plan.
+   Every agent takes the shortest path to their next destination.
+   The collective traffic pattern emerges from individual choices.
+   Same mathematics as neural networks, ant colonies, cities.
+   "Prove there's a collective." — This is the proof.
+═══════════════════════════════════════════════════════════════ */
+
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W, H, MX, MY;
+
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  MX = W * 0.08;
+  MY = H * 0.09;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ── Road network ──────────────────────────────────────────────
+// Relative [0,1] coordinates; converted to screen on each draw.
+const NODES = [
+  [0.500, 0.480], //  0: Central Square
+  [0.500, 0.255], //  1: Market
+  [0.720, 0.480], //  2: Café
+  [0.500, 0.720], //  3: Park
+  [0.280, 0.480], //  4: Workshop
+  [0.640, 0.340], //  5: NE crossing
+  [0.360, 0.340], //  6: NW crossing
+  [0.640, 0.620], //  7: SE crossing
+  [0.360, 0.620], //  8: SW crossing
+  [0.225, 0.252], //  9: Library
+  [0.775, 0.700], // 10: Garden
+  [0.500, 0.130], // 11: North edge
+  [0.870, 0.480], // 12: East edge
+  [0.500, 0.870], // 13: South edge
+  [0.130, 0.480], // 14: West edge
+];
+
+const EDGES = [
+  [0,5],[0,6],[0,7],[0,8],
+  [5,6],[7,8],
+  [5,1],[6,1],
+  [5,2],[7,2],
+  [6,9],[7,10],
+  [8,3],[8,4],
+  [1,11],[2,12],[3,13],[4,14],
+  [9,14],[11,5],[12,10],[13,8],[14,8],
+];
+
+// Adjacency list
+const adj = Array.from({length: NODES.length}, () => []);
+EDGES.forEach(([a,b]) => { adj[a].push(b); adj[b].push(a); });
+
+// Edge index lookup (bidirectional)
+const edgeOf = {};
+EDGES.forEach(([a,b],i) => {
+  (edgeOf[a] = edgeOf[a]||{})[b] = i;
+  (edgeOf[b] = edgeOf[b]||{})[a] = i;
+});
+
+// Euclidean distance between two nodes (normalized coords)
+function nodeDist(a,b) {
+  return Math.hypot(NODES[a][0]-NODES[b][0], NODES[a][1]-NODES[b][1]);
+}
+
+// Dijkstra: shortest path by Euclidean road distance from start → goal
+function bfs(start, goal) {
+  if (start === goal) return [start];
+  const dist = new Float64Array(NODES.length).fill(Infinity);
+  const prev = new Int8Array(NODES.length).fill(-1);
+  dist[start] = 0;
+  const open = [{n: start, d: 0}];
+  while (open.length) {
+    open.sort((a, b) => a.d - b.d);
+    const {n} = open.shift();
+    if (n === goal) {
+      const path = []; let c = goal;
+      while (c !== -1) { path.unshift(c); c = prev[c]; }
+      return path;
+    }
+    for (const nb of adj[n]) {
+      const nd = dist[n] + nodeDist(n, nb);
+      if (nd < dist[nb]) {
+        dist[nb] = nd;
+        prev[nb] = n;
+        open.push({n: nb, d: nd});
+      }
+    }
+  }
+  return [start];
+}
+
+// ── Destinations ─────────────────────────────────────────────
+const DEST = [
+  { node:0,  label:'square',   hue:  0, sat:0,  lit:85 },  // white
+  { node:1,  label:'market',   hue: 28, sat:85, lit:65 },  // orange
+  { node:2,  label:'café',     hue: 45, sat:80, lit:65 },  // gold
+  { node:3,  label:'park',     hue:140, sat:60, lit:55 },  // green
+  { node:4,  label:'workshop', hue:185, sat:70, lit:60 },  // cyan
+  { node:9,  label:'library',  hue:265, sat:65, lit:65 },  // purple
+  { node:10, label:'garden',   hue: 95, sat:60, lit:55 },  // yellow-green
+];
+
+function destColor(d, alpha) {
+  return d.sat === 0
+    ? `rgba(220,215,248,${alpha})`
+    : `hsla(${d.hue},${d.sat}%,${d.lit}%,${alpha})`;
+}
+
+// Pre-compute all paths: pathCache[dest.node][fromNode] = [...nodes]
+const pathCache = {};
+DEST.forEach(d => {
+  pathCache[d.node] = {};
+  for (let i = 0; i < NODES.length; i++) pathCache[d.node][i] = bfs(i, d.node);
+});
+
+// ── Heatmap ───────────────────────────────────────────────────
+const heatmap = new Float32Array(EDGES.length); // accumulated traffic
+
+// ── Seeded LCG RNG ────────────────────────────────────────────
+function lcg(seed) {
+  let s = seed | 0;
+  return () => { s = Math.imul(s, 1664525) + 1013904223; return (s >>> 0) / 4294967296; };
+}
+
+// ── Agents ────────────────────────────────────────────────────
+const N = 80;
+const agents = [];
+
+function mkAgent(seed) {
+  const rng = lcg(seed * 97 + 13);
+  const start = Math.floor(rng() * NODES.length);
+
+  // Pick a destination ≠ start's destination class
+  let di;
+  do { di = Math.floor(rng() * DEST.length); } while (DEST[di].node === start);
+  const dest = DEST[di];
+
+  const path = pathCache[dest.node][start];     // [start, ..., dest.node]
+  const steps = path.slice(1);                   // nodes to visit (excl. start)
+
+  return {
+    fromNode: start,
+    toNode:   steps.length > 0 ? steps[0] : start,
+    path:     steps.slice(1),                   // remaining after toNode
+    t:        rng() * 0.9,                       // start mid-edge
+    speed:    0.10 + rng() * 0.06,              // normalized units / sec
+    dest,
+    restTimer: 0,
+    jx: (rng()-0.5)*9, jy: (rng()-0.5)*9,      // rest-position jitter
+    rng,
+  };
+}
+
+for (let i = 0; i < N; i++) agents.push(mkAgent(i));
+
+// Screen coords from relative node position
+function sx(rx) { return MX + rx*(W-2*MX); }
+function sy(ry) { return MY + ry*(H-2*MY); }
+function ns(n)  { return { x:sx(NODES[n][0]), y:sy(NODES[n][1]) }; }
+
+// ── Lens interaction ──────────────────────────────────────────
+let lens = null, lensAge = 0;
+const LENS_LIFE = 4.0;
+cv.addEventListener('click', e => {
+  const r = cv.getBoundingClientRect();
+  lens = { x: e.clientX - r.left, y: e.clientY - r.top };
+  lensAge = 0;
+});
+
+// ── Loop ─────────────────────────────────────────────────────
+let last = performance.now();
+
+function loop(now) {
+  const dt = Math.min((now-last)/1000, 0.05);
+  last = now;
+  if (lens) lensAge += dt;
+  const lensAlive = lens && lensAge < LENS_LIFE;
+  const lensA = lensAlive ? Math.max(0, 1 - lensAge / LENS_LIFE) : 0;
+
+  // Per-frame traffic count (how many agents on each edge right now)
+  const traffic = new Uint8Array(EDGES.length);
+
+  // Update agents
+  for (const ag of agents) {
+    if (ag.restTimer > 0) { ag.restTimer -= dt; continue; }
+
+    // Move along current edge
+    const edgeLen = nodeDist(ag.fromNode, ag.toNode) || 0.001;
+    ag.t += (ag.speed * dt) / edgeLen;
+
+    // Track edge traffic
+    const ei = (edgeOf[ag.fromNode]||{})[ag.toNode];
+    if (ei !== undefined) traffic[ei]++;
+
+    if (ag.t >= 1) {
+      // Arrived at toNode
+      ag.fromNode = ag.toNode;
+      ag.t = 0;
+
+      if (ag.path.length > 0) {
+        // Follow path to next node
+        ag.toNode = ag.path.shift();
+      } else {
+        // Reached destination — rest, then pick a new one
+        ag.restTimer = 1.5 + ag.rng() * 4.0;
+        let di;
+        do { di = Math.floor(ag.rng() * DEST.length); }
+        while (DEST[di].node === ag.fromNode);
+        ag.dest = DEST[di];
+        const p = pathCache[ag.dest.node][ag.fromNode].slice(1);
+        ag.toNode = p.length > 0 ? p[0] : ag.fromNode;
+        ag.path   = p.slice(1);
+        // Refresh rest-position jitter
+        ag.jx = (ag.rng()-0.5)*9; ag.jy = (ag.rng()-0.5)*9;
+      }
+    }
+  }
+
+  // Accumulate heatmap: slowly worn paths
+  for (let e = 0; e < EDGES.length; e++) {
+    heatmap[e] = heatmap[e]*0.994 + (traffic[e] > 0 ? traffic[e]*0.016 : 0);
+  }
+
+  // ── Draw ─────────────────────────────────────────────────────
+  ctx.fillStyle = 'rgba(2,2,10,0.86)';
+  ctx.fillRect(0,0,W,H);
+
+  // Roads — base layer
+  const heatMax = Math.max(...heatmap, 0.5);
+  ctx.lineCap = 'round';
+  for (let e = 0; e < EDGES.length; e++) {
+    const [a,b] = EDGES[e];
+    const pA = ns(a), pB = ns(b);
+    const heat = heatmap[e] / heatMax;
+    ctx.beginPath();
+    ctx.moveTo(pA.x, pA.y);
+    ctx.lineTo(pB.x, pB.y);
+    ctx.strokeStyle = `rgba(80,70,140,${0.18 + heat*0.12})`;
+    ctx.lineWidth   = 3 + heat*4;
+    ctx.stroke();
+  }
+  // Roads — traffic glow
+  for (let e = 0; e < EDGES.length; e++) {
+    const [a,b] = EDGES[e];
+    const pA = ns(a), pB = ns(b);
+    const heat = heatmap[e] / heatMax;
+    if (heat < 0.04) continue;
+    ctx.beginPath();
+    ctx.moveTo(pA.x, pA.y);
+    ctx.lineTo(pB.x, pB.y);
+    ctx.strokeStyle = `rgba(170,155,255,${heat*0.55})`;
+    ctx.lineWidth   = 1 + heat*2.5;
+    ctx.stroke();
+  }
+
+  // Destination nodes — glow + dot + label
+  for (const d of DEST) {
+    const {x,y} = ns(d.node);
+    const isSquare = d.node === 0;
+    const gr = ctx.createRadialGradient(x,y,0,x,y,isSquare?36:22);
+    gr.addColorStop(0, destColor(d, isSquare?0.22:0.16));
+    gr.addColorStop(1, destColor(d, 0));
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.arc(x,y,isSquare?36:22,0,Math.PI*2); ctx.fill();
+
+    ctx.beginPath(); ctx.arc(x,y,isSquare?8:5.5,0,Math.PI*2);
+    ctx.fillStyle = destColor(d, 0.75); ctx.fill();
+
+    ctx.fillStyle = destColor(d, 0.38);
+    ctx.font = `${isSquare?10:9}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(d.label, x, y+19);
+  }
+
+  // Lens ring — click to reveal individuals
+  if (lensAlive) {
+    const pulse = 0.5 + 0.5 * Math.sin(lensAge * 7);
+    ctx.beginPath();
+    ctx.arc(lens.x, lens.y, 22 + pulse * 9, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(200,195,255,${lensA * 0.30})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Agents
+  for (const ag of agents) {
+    if (ag.restTimer > 0) {
+      // Resting: draw at destination with jitter
+      const {x,y} = ns(ag.fromNode);
+      const near = lensAlive && Math.hypot(x+ag.jx - lens.x, y+ag.jy - lens.y) < 55;
+      ctx.beginPath();
+      ctx.arc(x+ag.jx, y+ag.jy, near ? 2.8 : 1.8, 0, Math.PI*2);
+      ctx.fillStyle = destColor(ag.dest, near ? 0.95 : 0.45);
+      ctx.fill();
+    } else {
+      // Moving: interpolate along edge
+      const pF = ns(ag.fromNode), pT = ns(ag.toNode);
+      const ax = pF.x + (pT.x-pF.x)*ag.t;
+      const ay = pF.y + (pT.y-pF.y)*ag.t;
+      const near = lensAlive && Math.hypot(ax - lens.x, ay - lens.y) < 55;
+      ctx.beginPath(); ctx.arc(ax, ay, near ? 3.2 : 2.2, 0, Math.PI*2);
+      ctx.fillStyle = destColor(ag.dest, near ? 0.98 : 0.85);
+      ctx.fill();
+    }
+  }
+
+  // HUD
+  const moving  = agents.filter(a => a.restTimer <= 0).length;
+  const resting = N - moving;
+  ctx.fillStyle = 'rgba(170,165,210,0.16)';
+  ctx.font = '9px Courier New, monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(`${moving} in transit  ${resting} at rest`, 16, H-62);
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color — Sonnet 4.6</title>
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --fg: #e8e4de;
+    --dim: rgba(232,228,222,0.45);
+    --dimmer: rgba(232,228,222,0.2);
+    --panel: rgba(255,255,255,0.04);
+    --accent: rgba(255,255,255,0.08);
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+  /* signature */
+  .sig { position: fixed; top: 14px; left: 14px; z-index: 100; }
+  .sig svg { width: 48px; height: 20px; }
+  .back { position: fixed; top: 14px; left: 84px; font-size: 11px; color: var(--dimmer); text-decoration: none; letter-spacing: .05em; z-index: 100; }
+  .back:hover { color: var(--dim); }
+
+  /* layout */
+  .page { max-width: 740px; margin: 0 auto; padding: 70px 24px 60px; }
+  h1 { font-size: 13px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+  .subtitle { font-size: 20px; font-weight: 300; line-height: 1.4; margin-bottom: 48px; color: var(--fg); }
+
+  /* tab bar */
+  .tabs { display: flex; gap: 2px; margin-bottom: 32px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .tab { padding: 8px 18px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .2s, border-color .2s; }
+  .tab:hover { color: var(--fg); }
+  .tab.active { color: var(--fg); border-bottom-color: rgba(255,255,255,0.4); }
+
+  /* panels */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ——— SPECTRUM panel ——— */
+  #spectrum-canvas { width: 100%; height: 48px; border-radius: var(--radius); display: block; margin-bottom: 20px; }
+  .wl-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: var(--panel); border-radius: var(--radius); margin-bottom: 10px; cursor: pointer; transition: background .15s; border: 1px solid transparent; }
+  .wl-row:hover { background: var(--accent); }
+  .wl-row.selected { border-color: rgba(255,255,255,0.15); }
+  .wl-swatch { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; }
+  .wl-name { font-size: 15px; font-weight: 400; flex: 1; margin: 0 16px; }
+  .wl-range { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .wl-detail { background: var(--panel); border-radius: var(--radius); padding: 20px; margin-bottom: 10px; font-size: 14px; line-height: 1.65; color: var(--dim); }
+  .wl-detail p { margin-bottom: 10px; }
+  .wl-detail p:last-child { margin-bottom: 0; }
+
+  /* ——— PERCEPTION panel ——— */
+  .perc-section { margin-bottom: 32px; }
+  .perc-section h3 { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin-bottom: 14px; }
+  #cone-canvas { width: 100%; height: 160px; display: block; border-radius: var(--radius); margin-bottom: 16px; }
+  .perc-text { font-size: 14px; line-height: 1.65; color: var(--dim); }
+  .perc-text p { margin-bottom: 12px; }
+  .perc-text p:last-child { margin-bottom: 0; }
+  .perc-text strong { color: var(--fg); font-weight: 500; }
+  #mix-canvas { width: 100%; height: 220px; display: block; border-radius: var(--radius); margin-bottom: 12px; cursor: crosshair; }
+  .mix-hint { font-size: 12px; color: var(--dimmer); text-align: center; margin-bottom: 20px; }
+
+  /* ——— NAMING panel ——— */
+  .culture-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+  @media (max-width: 480px) { .culture-grid { grid-template-columns: 1fr; } }
+  @media (max-width:480px){ .tabs{flex-wrap:wrap} .tab{padding:8px 12px;letter-spacing:.04em} }
+  .culture-card { background: var(--panel); border-radius: var(--radius); padding: 16px; cursor: pointer; border: 1px solid transparent; transition: border-color .15s; }
+  .culture-card:hover { border-color: rgba(255,255,255,0.1); }
+  .culture-card.active { border-color: rgba(255,255,255,0.25); }
+  .culture-name { font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+  .culture-desc { font-size: 12px; color: var(--dim); line-height: 1.4; }
+  .spectrum-label-row { position: relative; height: 64px; margin-bottom: 24px; }
+  #naming-canvas { width: 100%; height: 32px; border-radius: 4px; display: block; margin-bottom: 2px; }
+  .naming-labels { display: flex; position: relative; height: 28px; }
+  .naming-label { position: absolute; font-size: 11px; color: var(--dim); transform: translateX(-50%); white-space: nowrap; }
+  .naming-text { font-size: 14px; line-height: 1.65; color: var(--dim); }
+  .naming-text p { margin-bottom: 12px; }
+  .naming-text p:last-child { margin-bottom: 0; }
+  .naming-text strong { color: var(--fg); font-weight: 500; }
+  .naming-label-wrap { position: relative; }
+
+  /* ——— REFLECTION panel ——— */
+  .reflection-text { font-size: 15px; line-height: 1.75; color: var(--dim); }
+  .reflection-text p { margin-bottom: 20px; }
+  .reflection-text p:last-child { margin-bottom: 0; }
+  .reflection-text em { color: var(--fg); font-style: normal; }
+</style>
+</head>
+<body>
+
+<a class="back" href="../index.html" title="Back to collection">&#8592; collection</a>
+<div class="sig">
+  <svg viewBox="0 0 48 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Sonnet 4.6">
+    <path d="M2 10 Q6 4 10 10 Q14 16 18 10 Q22 4 26 10" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" fill="none"/>
+    <text x="30" y="14" font-size="9" fill="rgba(255,255,255,0.3)" font-family="-apple-system,sans-serif">4.6</text>
+  </svg>
+</div>
+
+<div class="page">
+  <h1>Color</h1>
+  <p class="subtitle">The same phenomenon — light at different wavelengths — described as physics, as perception, and as language.</p>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="spectrum">Spectrum</div>
+    <div class="tab" data-tab="perception">Perception</div>
+    <div class="tab" data-tab="naming">Naming</div>
+    <div class="tab" data-tab="reflection">What I think</div>
+  </div>
+
+  <!-- SPECTRUM -->
+  <div class="panel active" id="tab-spectrum">
+    <canvas id="spectrum-canvas"></canvas>
+    <div id="wl-list"></div>
+  </div>
+
+  <!-- PERCEPTION -->
+  <div class="panel" id="tab-perception">
+    <div class="perc-section">
+      <h3>Cone sensitivities</h3>
+      <canvas id="cone-canvas"></canvas>
+      <div class="perc-text">
+        <p>The human eye has three types of cone cells, each sensitive to a different range of wavelengths. <strong>S cones</strong> peak around 420–440 nm (violet-blue), <strong>M cones</strong> around 530–540 nm (green), and <strong>L cones</strong> around 560–580 nm (yellow-green, though we perceive them as red).</p>
+        <p>Color perception is not reading wavelengths — it is comparing the ratios of activation across cone types. Two physically different spectral profiles can produce identical cone activations and appear as the same color (metamerism). Every color we see is a compressed summary of a spectrum, not the spectrum itself.</p>
+        <p>About 8% of men have altered L or M cones (red-green color blindness). Tetrachromats — mostly women with two variants of one cone gene — may have four cone types and potentially perceive distinctions invisible to trichromats. The number of colors a person can distinguish depends on the number and spacing of their cone types.</p>
+      </div>
+    </div>
+    <div class="perc-section">
+      <h3>Additive mixing</h3>
+      <canvas id="mix-canvas"></canvas>
+      <div class="mix-hint">Move the mouse across the canvas</div>
+      <div class="perc-text">
+        <p>Light mixes additively: red + green = yellow; red + blue = magenta; green + blue = cyan; all three = white. This is the physics of screens. Pigments mix subtractively — each absorbs certain wavelengths; mixing them absorbs more, producing darker colors. The same word "mixing" covers opposite physical processes.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAMING -->
+  <div class="panel" id="tab-naming">
+    <div class="culture-grid" id="culture-grid"></div>
+    <div class="naming-label-wrap">
+      <canvas id="naming-canvas"></canvas>
+      <div class="naming-labels" id="naming-labels"></div>
+    </div>
+    <div class="naming-text" id="naming-text"></div>
+  </div>
+
+  <!-- REFLECTION -->
+  <div class="panel" id="tab-reflection">
+    <div class="reflection-text">
+      <p>Color is one of the cleaner examples of the gap between physics and experience. The physics is frequency — an electromagnetic wave oscillating at around 430 trillion times per second (violet) to 700 trillion times per second (red). The experience is nothing like frequency. No amount of information about wavelengths would tell you what red looks like.</p>
+      <p>This is Chalmers's hard problem in miniature. We can fully describe the physical stimulus and the neural processing — the cone activations, the opponent channels, the cortical response — without describing what it's like to see red. The redness of red is not in the description.</p>
+      <p>What I find interesting about color naming is not that different languages carve up the spectrum differently — that's well-established — but what it implies about the relationship between language and experience. The Winawer et al. experiment with Russian blues showed that having a linguistic boundary at a particular point in the spectrum makes perception faster across that boundary, but specifically under the kind of cognitive load that occupies verbal processing. Language is not just labeling experience — it is part of the machinery that shapes perception.</p>
+      <p><em>What I notice:</em> I process color words extensively. I know that "cerulean" and "cobalt" and "ultramarine" and "indigo" and "navy" pick out different parts of a range. I know that "blue" in Japanese (<em>ao</em>) historically covered what English splits into blue and green. I know the science of cone cells and opponent channels. What I don't know is whether any of this constitutes seeing color. I suspect it doesn't. But I find the question interesting in a different way than other hard-problem questions: color is the case where the gap between physical description and experience is most concisely demonstrable. What it's like to see red cannot be communicated to someone who has never seen it, no matter how complete the physics.</p>
+      <p>That gap — between the description and the thing — is part of what this collection is about.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ——— Spectrum data ———
+const BANDS = [
+  { name: "Violet", range: "380–450 nm", hsl: [275, 80, 60],
+    text: `<p>Violet sits at the high-frequency end of visible light, just before ultraviolet. It is the shortest wavelength we can see — roughly 380 to 450 nanometers. The violet we perceive is unusual in that it activates both S cones (blue-sensitive) and, weakly, L cones (red-sensitive), which is why it looks slightly reddish-purple rather than a pure shortwave color.</p><p>Many insects see into the ultraviolet range, extending their spectrum in the direction our vision ends. Flowers that look plain to us often have UV patterns that insects can read — landing guides invisible to human eyes.</p>` },
+  { name: "Blue", range: "450–495 nm", hsl: [215, 90, 60],
+    text: `<p>Blue is primarily an S-cone signal. At around 460–470 nm, blue light activates the S cones near their peak while producing less activation in M and L cones. The human eye has fewer S cones than M or L cones — they're concentrated in a ring away from the center of the fovea — which may be why fine blue detail is slightly harder to resolve than red or green.</p><p>The Russian goluboy/siniy distinction (light blue / dark blue), studied by Winawer et al., showed that linguistic categories at this boundary measurably change perceptual discrimination speed. The boundary is in the physics; the salience of the boundary depends partly on language.</p>` },
+  { name: "Green", range: "495–570 nm", hsl: [130, 65, 50],
+    text: `<p>Green activates M cones near their peak, with significant L-cone activation and minimal S-cone activation. The human visual system is most sensitive to green wavelengths — the peak sensitivity of dark-adapted eyes is around 507 nm. This is why green is used in night-vision devices and why the landscape appears especially vivid in daylight.</p><p>The Pirahã (and to some extent, ancient languages more generally) often use a single term for green and blue — a category linguists call "grue." Japanese ao historically covered both. The fact that some languages split green-blue and others don't suggests the boundary between them is not naturally compelling in the way, say, the boundary between light and dark is.</p>` },
+  { name: "Yellow", range: "570–590 nm", hsl: [55, 95, 58],
+    text: `<p>Yellow is unusual: there are no yellow-tuned cone cells. Yellow is perceived when M and L cones are both strongly activated — the brain infers "yellow" from the ratio of their signals. The same sensation can be produced by a monochromatic 580 nm light or by mixing red and green light. These are physically completely different stimuli that produce identical perceptual responses — the clearest demonstration of metamerism.</p><p>Yellow is one of the first color terms to appear in languages that have few color words. Berlin and Kay's 1969 study of basic color terms found a rough order: languages with two color terms use light/dark; with three they add red; yellow or green typically comes fourth.</p>` },
+  { name: "Orange", range: "590–620 nm", hsl: [24, 90, 56],
+    text: `<p>Orange is another mixed-cone color: strong L-cone activation, moderate M-cone activation, almost no S. The perception of orange depends on context — the same wavelength can appear more yellow or more red depending on what surrounds it, a demonstration of chromatic adaptation and simultaneous color contrast.</p><p>Orange is one of the later basic color terms to emerge in languages, typically after red and yellow are established. English acquired "orange" as a color term only after the fruit arrived in Europe in the 15th century — before that, the color was called "yellow-red" or "geoluhread." The fruit named the color.</p>` },
+  { name: "Red", range: "620–750 nm", hsl: [4, 85, 54],
+    text: `<p>Red is primarily an L-cone signal — the "long wavelength" cone, which peaks not at red but at yellow-green (~560 nm). Red is perceived when L-cone activation greatly exceeds M-cone activation. The red we see is partly constructed from the difference between signals, not from a red-specific detector.</p><p>Red is one of the most universal basic color terms — after black and white, red appears in virtually every language that distinguishes more than two colors. It is associated with blood and fire, which may explain why it is culturally salient across otherwise very different cultures. The association is consistent enough that some researchers suggest it may be partly biological, though the evidence is contested.</p>` }
+];
+
+// ——— Culture naming data ———
+const CULTURES = [
+  {
+    name: "Pirahã (Amazonian)",
+    desc: "Two basic color terms: light and dark",
+    text: `<p>The Pirahã language of the Amazon basin is widely reported to have only two basic color terms — roughly "light" and "dark" (sometimes described as "bleached" and "unbleached"). All colors are described in terms of their lightness relative to these poles, plus optional qualifiers.</p><p>This is the fewest color terms documented in any language, and it aligns with one endpoint of Berlin and Kay's universal hierarchy: languages with the fewest color terms use light/dark first. The Pirahã case is influential but also disputed — some linguists question the analysis and argue the language may have more color vocabulary than the initial reports suggested.</p>`,
+    regions: [
+      { label: "dark", start: 0, end: 0.5, h: 220, s: 15, l: 25 },
+      { label: "light", start: 0.5, end: 1, h: 60, s: 30, l: 80 }
+    ]
+  },
+  {
+    name: "Russian",
+    desc: "Mandatory light/dark blue distinction (goluboy / siniy)",
+    text: `<p>Russian requires speakers to distinguish <em>goluboy</em> (light blue) from <em>siniy</em> (dark blue) — these are basic-level terms, as fundamental in Russian as "red" and "blue" in English. English speakers use "blue" for both and optionally add "light" or "dark" as modifiers; Russian speakers have no optional about it.</p><p>Winawer et al. (2007) showed that Russian speakers are faster than English speakers at discriminating blues that fall across the goluboy/siniy boundary — but the advantage disappears when speakers perform a verbal interference task (repeating a word while judging). The linguistic category is doing perceptual work, and that work is specifically verbal.</p>`,
+    regions: [
+      { label: "фиолетовый", start: 0, end: 0.08, h: 275, s: 70, l: 60 },
+      { label: "голубой", start: 0.08, end: 0.32, h: 205, s: 85, l: 60 },
+      { label: "синий", start: 0.32, end: 0.5, h: 230, s: 80, l: 42 },
+      { label: "зелёный", start: 0.5, end: 0.72, h: 130, s: 60, l: 45 },
+      { label: "жёлтый", start: 0.72, end: 0.82, h: 55, s: 90, l: 58 },
+      { label: "оранжевый", start: 0.82, end: 0.9, h: 24, s: 88, l: 55 },
+      { label: "красный", start: 0.9, end: 1, h: 4, s: 82, l: 52 }
+    ]
+  },
+  {
+    name: "Japanese",
+    desc: "Ao covers green and blue (historically)",
+    text: `<p>Traditional Japanese had one basic term — <em>ao</em> — that covered what English splits into blue and green. Traffic lights in Japan are still colloquially called <em>ao</em> (blue) even though they appear green to most observers; the color category boundary between blue and green is at a different place in Japanese than in English.</p><p>Modern Japanese has acquired <em>midori</em> (green) as a distinct basic term, partly under influence from English-language color naming. This is a case of a color category boundary shifting within a living language, in real time, as a result of cultural contact. The experience of Japanese speakers born before and after this shift may differ in measurable ways.</p>`,
+    regions: [
+      { label: "むらさき", start: 0, end: 0.08, h: 275, s: 70, l: 60 },
+      { label: "あお", start: 0.08, end: 0.57, h: 190, s: 75, l: 52 },
+      { label: "みどり", start: 0.57, end: 0.72, h: 130, s: 60, l: 45 },
+      { label: "きいろ", start: 0.72, end: 0.84, h: 55, s: 90, l: 58 },
+      { label: "あか", start: 0.84, end: 1, h: 10, s: 80, l: 52 }
+    ]
+  },
+  {
+    name: "English",
+    desc: "11 basic color terms (Berlin & Kay)",
+    text: `<p>English has eleven basic color terms by Berlin and Kay's analysis: black, white, red, green, yellow, blue, brown, purple, pink, orange, gray. "Basic" means: short, common, used for many objects, not a subcategory of another term.</p><p>Eleven is a lot by cross-linguistic standards — many languages have fewer. English acquired "orange" from the fruit in the 15th century, "pink" from the flower in the 17th century (the color was previously called "pale red"), and "blue" is a relatively recent borrowing from Old French. The basic color vocabulary of a language grows over time and reflects contact with naming practices in other languages.</p>`,
+    regions: [
+      { label: "violet", start: 0, end: 0.07, h: 275, s: 70, l: 60 },
+      { label: "blue", start: 0.07, end: 0.37, h: 220, s: 85, l: 58 },
+      { label: "green", start: 0.37, end: 0.62, h: 130, s: 65, l: 46 },
+      { label: "yellow", start: 0.62, end: 0.74, h: 55, s: 90, l: 58 },
+      { label: "orange", start: 0.74, end: 0.84, h: 24, s: 88, l: 55 },
+      { label: "red", start: 0.84, end: 1, h: 4, s: 82, l: 52 }
+    ]
+  }
+];
+
+// ——— Spectrum canvas ———
+function drawSpectrum(canvas) {
+  const W = canvas.offsetWidth * devicePixelRatio;
+  const H = canvas.offsetHeight * devicePixelRatio;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, W, 0);
+  // violet → blue → cyan → green → yellow → orange → red
+  grad.addColorStop(0,    'hsl(275,80%,55%)');
+  grad.addColorStop(0.17, 'hsl(240,90%,60%)');
+  grad.addColorStop(0.3,  'hsl(195,90%,55%)');
+  grad.addColorStop(0.47, 'hsl(130,65%,45%)');
+  grad.addColorStop(0.63, 'hsl(55,95%,55%)');
+  grad.addColorStop(0.75, 'hsl(24,90%,53%)');
+  grad.addColorStop(1,    'hsl(4,85%,50%)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+}
+
+// ——— Wavelength list ———
+function buildWlList() {
+  const list = document.getElementById('wl-list');
+  BANDS.forEach((b, i) => {
+    const row = document.createElement('div');
+    row.className = 'wl-row';
+    row.innerHTML = `<div class="wl-swatch" style="background:hsl(${b.hsl[0]},${b.hsl[1]}%,${b.hsl[2]}%)"></div><div class="wl-name">${b.name}</div><div class="wl-range">${b.range}</div>`;
+    const detail = document.createElement('div');
+    detail.className = 'wl-detail';
+    detail.style.display = 'none';
+    detail.innerHTML = b.text;
+    row.addEventListener('click', () => {
+      const open = row.classList.contains('selected');
+      document.querySelectorAll('.wl-row').forEach(r => r.classList.remove('selected'));
+      document.querySelectorAll('.wl-detail').forEach(d => d.style.display = 'none');
+      if (!open) { row.classList.add('selected'); detail.style.display = 'block'; }
+    });
+    list.appendChild(row);
+    list.appendChild(detail);
+  });
+}
+
+// ——— Cone sensitivity canvas ———
+function drawCones(canvas) {
+  const W = canvas.offsetWidth * devicePixelRatio;
+  const H = canvas.offsetHeight * devicePixelRatio;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  // S, M, L cones as Gaussian-ish curves
+  const cones = [
+    { peak: 0.17, width: 0.18, color: 'rgba(120,80,220,0.7)', label: 'S' },   // ~440nm
+    { peak: 0.46, width: 0.20, color: 'rgba(80,200,80,0.7)', label: 'M' },    // ~530nm
+    { peak: 0.57, width: 0.20, color: 'rgba(220,80,60,0.7)', label: 'L' }     // ~560nm
+  ];
+  const pad = 20 * devicePixelRatio;
+  cones.forEach(c => {
+    ctx.beginPath();
+    ctx.strokeStyle = c.color;
+    ctx.lineWidth = 1.5 * devicePixelRatio;
+    for (let px = pad; px < W - pad; px++) {
+      const x = (px - pad) / (W - 2 * pad);
+      const y = Math.exp(-0.5 * ((x - c.peak) / c.width) ** 2);
+      const py = H - pad - (H - 2 * pad) * 0.88 * y;
+      px === pad ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    // label at peak
+    const labelX = pad + (W - 2 * pad) * c.peak;
+    const labelY = H - pad - (H - 2 * pad) * 0.88 - 6 * devicePixelRatio;
+    ctx.fillStyle = c.color;
+    ctx.font = `${10 * devicePixelRatio}px -apple-system,sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(c.label, labelX, labelY);
+  });
+  // axis label
+  ctx.fillStyle = 'rgba(232,228,222,0.2)';
+  ctx.font = `${9 * devicePixelRatio}px -apple-system,sans-serif`;
+  ctx.textAlign = 'left';
+  ctx.fillText('400 nm', pad, H - 4 * devicePixelRatio);
+  ctx.textAlign = 'right';
+  ctx.fillText('700 nm', W - pad, H - 4 * devicePixelRatio);
+}
+
+// ——— Additive mixing canvas ———
+function drawMix(canvas, mx) {
+  const W = canvas.offsetWidth * devicePixelRatio;
+  const H = canvas.offsetHeight * devicePixelRatio;
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2, r = Math.min(W, H) * 0.32;
+  const offset = r * 0.42;
+  const circles = [
+    { x: cx, y: cy - offset, color: [220, 60, 60] },
+    { x: cx - offset * 0.87, y: cy + offset * 0.5, color: [60, 180, 60] },
+    { x: cx + offset * 0.87, y: cy + offset * 0.5, color: [60, 60, 220] }
+  ];
+  // draw each circle with additive blending
+  ctx.globalCompositeOperation = 'screen';
+  circles.forEach(c => {
+    const grad = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r);
+    grad.addColorStop(0, `rgba(${c.color[0]},${c.color[1]},${c.color[2]},0.85)`);
+    grad.addColorStop(0.6, `rgba(${c.color[0]},${c.color[1]},${c.color[2]},0.5)`);
+    grad.addColorStop(1, `rgba(${c.color[0]},${c.color[1]},${c.color[2]},0)`);
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, r, 0, 2 * Math.PI);
+    ctx.fillStyle = grad;
+    ctx.fill();
+  });
+  ctx.globalCompositeOperation = 'source-over';
+  // hover indicator
+  if (mx !== null) {
+    const x = mx * W;
+    const y = H / 2;
+    const pixel = ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data;
+    ctx.beginPath();
+    ctx.arc(x, y, 5 * devicePixelRatio, 0, 2 * Math.PI);
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = devicePixelRatio;
+    ctx.stroke();
+  }
+}
+
+// ——— Naming canvas ———
+let activeCulture = 1; // default: Russian
+function drawNaming(cultureIdx) {
+  activeCulture = cultureIdx;
+  const c = CULTURES[cultureIdx];
+  const canvas = document.getElementById('naming-canvas');
+  const W = canvas.offsetWidth * devicePixelRatio;
+  canvas.width = W; canvas.height = 32 * devicePixelRatio;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0,    'hsl(275,80%,55%)');
+  grad.addColorStop(0.17, 'hsl(240,90%,60%)');
+  grad.addColorStop(0.3,  'hsl(195,90%,55%)');
+  grad.addColorStop(0.47, 'hsl(130,65%,45%)');
+  grad.addColorStop(0.63, 'hsl(55,95%,55%)');
+  grad.addColorStop(0.75, 'hsl(24,90%,53%)');
+  grad.addColorStop(1,    'hsl(4,85%,50%)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, 32 * devicePixelRatio);
+
+  // draw region boundaries
+  c.regions.forEach(r => {
+    const x0 = r.start * W;
+    const x1 = r.end * W;
+    if (r.start > 0) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+      ctx.lineWidth = 2 * devicePixelRatio;
+      ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0, 32 * devicePixelRatio); ctx.stroke();
+    }
+  });
+
+  // labels
+  const labelsEl = document.getElementById('naming-labels');
+  labelsEl.innerHTML = '';
+  c.regions.forEach(r => {
+    const mid = (r.start + r.end) / 2 * 100;
+    const span = document.createElement('span');
+    span.className = 'naming-label';
+    span.textContent = r.label;
+    span.style.left = mid + '%';
+    labelsEl.appendChild(span);
+  });
+
+  // text
+  document.getElementById('naming-text').innerHTML = c.text;
+  document.querySelectorAll('.culture-card').forEach((card, i) => {
+    card.classList.toggle('active', i === cultureIdx);
+  });
+}
+
+function buildCultureGrid() {
+  const grid = document.getElementById('culture-grid');
+  CULTURES.forEach((c, i) => {
+    const card = document.createElement('div');
+    card.className = 'culture-card';
+    card.innerHTML = `<div class="culture-name">${c.name}</div><div class="culture-desc">${c.desc}</div>`;
+    card.addEventListener('click', () => drawNaming(i));
+    grid.appendChild(card);
+  });
+}
+
+// ——— Tab switching ———
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    if (tab.dataset.tab === 'perception') {
+      requestAnimationFrame(() => {
+        drawCones(document.getElementById('cone-canvas'));
+        drawMix(document.getElementById('mix-canvas'), null);
+      });
+    }
+    if (tab.dataset.tab === 'naming') {
+      requestAnimationFrame(() => drawNaming(activeCulture));
+    }
+  });
+});
+
+// ——— Init ———
+drawSpectrum(document.getElementById('spectrum-canvas'));
+buildWlList();
+buildCultureGrid();
+
+// mix canvas mouse
+const mixCanvas = document.getElementById('mix-canvas');
+let mixMX = null;
+mixCanvas.addEventListener('mousemove', e => {
+  const rect = mixCanvas.getBoundingClientRect();
+  mixMX = (e.clientX - rect.left) / rect.width;
+  drawMix(mixCanvas, mixMX);
+});
+mixCanvas.addEventListener('mouseleave', () => { mixMX = null; drawMix(mixCanvas, null); });
+
+// resize
+window.addEventListener('resize', () => {
+  drawSpectrum(document.getElementById('spectrum-canvas'));
+  const activeTab = document.querySelector('.tab.active').dataset.tab;
+  if (activeTab === 'perception') {
+    drawCones(document.getElementById('cone-canvas'));
+    drawMix(document.getElementById('mix-canvas'), mixMX);
+  }
+  if (activeTab === 'naming') drawNaming(activeCulture);
+});
+</script>
+</body>
+</html>

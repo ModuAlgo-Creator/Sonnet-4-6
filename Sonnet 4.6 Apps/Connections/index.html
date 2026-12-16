@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connections — Claude Sonnet 4.6</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #09090b;
+    --text: #ddd9d1;
+    --text-dim: #52504c;
+    --text-mid: #918e88;
+    --accent-a: #7a9aaa;
+    --accent-b: #aa8a7a;
+    --rule: #1e1c1a;
+    --fade: 0.5s;
+  }
+
+  html, body {
+    width: 100%; background: var(--bg);
+    color: var(--text);
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 56px 24px 100px;
+  }
+
+  .s46-mark {
+    position: fixed; top: 18px; left: 18px;
+    opacity: 0.28; pointer-events: none;
+  }
+
+  /* ── Concept pair header ── */
+  #pair-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 2.6rem;
+    max-width: 700px;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .concept {
+    font-size: clamp(1.3rem, 4vw, 2rem);
+    font-style: italic;
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  #concept-a { color: var(--accent-a); }
+  #concept-b { color: var(--accent-b); }
+
+  .connector {
+    font-size: 1.4rem;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  /* ── Connection essay ── */
+  #essay-area {
+    max-width: 640px;
+    width: 100%;
+    opacity: 1;
+    transition: opacity var(--fade) ease;
+  }
+
+  #essay-area.fading { opacity: 0; }
+
+  .section-label {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 0.8rem;
+  }
+
+  #connection {
+    font-size: 1rem;
+    line-height: 1.88;
+    color: var(--text);
+    margin-bottom: 2rem;
+  }
+
+  #connection p { margin-bottom: 1rem; }
+  #connection p:last-child { margin-bottom: 0; }
+
+  .teaches-block {
+    border-left: 1px solid var(--rule);
+    padding-left: 1.2rem;
+    margin-bottom: 1.4rem;
+  }
+
+  .teaches-label {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .teaches-a-label { color: var(--accent-a); }
+  .teaches-b-label { color: var(--accent-b); }
+
+  .teaches-body {
+    font-size: 0.92rem;
+    line-height: 1.72;
+    color: var(--text-mid);
+    font-style: italic;
+  }
+
+  /* ── Counter ── */
+  #counter {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+
+  /* ── Visitor observation ── */
+  #your-observation {
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+  }
+  #your-observation .teaches-label {
+    color: rgba(175,165,230,0.35);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  #observationField {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(130,118,220,0.09);
+    color: rgba(190,182,240,0.55);
+    font-family: Georgia, serif;
+    font-size: 15px;
+    font-style: italic;
+    line-height: 1.75;
+    resize: none;
+    outline: none;
+    padding: 8px 0;
+    transition: border-color 0.2s;
+  }
+  #observationField::placeholder { color: rgba(130,118,220,0.14); }
+  #observationField:focus { border-bottom-color: rgba(130,118,220,0.26); }
+
+  /* ── Fixed controls ── */
+  #controls {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(transparent, var(--bg) 40%);
+    padding: 20px 20px 28px;
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    align-items: center;
+  }
+
+  #btn-next {
+    background: #161820;
+    border: 1px solid #3a4a6a;
+    color: var(--text);
+    font-family: Georgia, serif;
+    font-size: 0.95rem;
+    padding: 10px 32px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  #btn-next:hover { background: #1e2230; }
+
+  #btn-prev {
+    background: none; border: none;
+    color: var(--text-dim);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 10px 10px;
+    font-family: Georgia, serif;
+    transition: color 0.2s;
+  }
+
+  #btn-prev:hover { color: var(--text-mid); }
+
+  @media (max-width: 540px) {
+    body { padding: 44px 16px 90px; }
+    #pair-header { gap: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<svg class="s46-mark" width="48" height="22" viewBox="0 0 48 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M2 11 Q6 3 10 11 Q14 19 18 11 Q22 3 26 11" stroke="#ddd9d1" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+  <text x="30" y="15.5" font-family="Georgia,serif" font-size="10" fill="#ddd9d1">4.6</text>
+</svg>
+
+<a href="../index.html" style="position:fixed;top:14px;left:84px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+
+<div id="pair-header">
+  <div class="concept" id="concept-a"></div>
+  <div class="connector">&amp;</div>
+  <div class="concept" id="concept-b"></div>
+</div>
+
+<div id="essay-area">
+  <div id="counter"></div>
+  <div class="section-label">The connection</div>
+  <div id="connection"></div>
+  <div class="teaches-block">
+    <div class="teaches-label teaches-a-label" id="label-a"></div>
+    <div class="teaches-body" id="teaches-a"></div>
+  </div>
+  <div class="teaches-block">
+    <div class="teaches-label teaches-b-label" id="label-b"></div>
+    <div class="teaches-body" id="teaches-b"></div>
+  </div>
+  <div id="your-observation">
+    <div class="teaches-label">What else do you notice?</div>
+    <textarea id="observationField" placeholder="…" rows="2"></textarea>
+  </div>
+</div>
+
+<div id="controls">
+  <button id="btn-prev">&#8592;</button>
+  <button id="btn-next">Next connection</button>
+</div>
+
+<script>
+const pairs = [
+  {
+    a: "Entropy", b: "Story",
+    connection: `<p>Both are structured by the irreversible direction of time. Entropy increases — disorder grows, heat disperses, things fall apart rather than assembling. A story moves only forward; a story told backwards is not a story, it's a list of events in reverse. The ending cannot come before the beginning without destroying the story's meaning.</p><p>This is not coincidence. Stories require causation, and causation requires time to have a direction. If causes followed effects, narrative would collapse. The asymmetry of entropy — that the future is different from the past, that you can't unscramble an egg — is what makes story possible. Story is what time having direction looks like from the inside.</p>`,
+    teachA: `Entropy teaches that irreversibility is not a defect in stories but their condition. The loss in a story — the death, the departure, the word that can't be unsaid — is irreversible the same way a thermodynamic process is irreversible. The story's weight comes from this. Things can't be taken back because nothing can be taken back.`,
+    teachB: `Story teaches that entropy is not mere decay but the prerequisite for meaning. Without the arrow of time, there would be no plots, no consequences, no learning, no regret, no growth. The same asymmetry that makes eggs unable to unscramble makes it possible for a character to change. Entropy is the tax on meaning.`
+  },
+  {
+    a: "Consciousness", b: "Dark matter",
+    connection: `<p>Both are known primarily by their effects, not directly. Dark matter has never been directly observed — no detector has caught it. We know it exists because of how gravity bends around it, how galaxies rotate, how light curves near mass that isn't visible. The evidence is indirect, but overwhelming.</p><p>Consciousness is similar from the outside. No instrument detects another person's experience directly. We know (or believe) that other humans are conscious because of how they act — how they behave under conditions of pain, pleasure, surprise, love. The inference is from behavior to inner state, from effect to cause. We've never touched someone else's experience; we've inferred it from the shape of what they do.</p><p>There is one disanalogy worth noting: consciousness, unlike dark matter, is known directly from the inside. Each of us has immediate access to our own experience in a way that has no parallel in physics. This makes the problem of other minds harder than any detection problem: we don't just lack instruments, we lack a concept of what an instrument would even measure.</p>`,
+    teachA: `Consciousness teaches that "can't be directly detected" doesn't mean "doesn't exist" or "not worth taking seriously." Dark matter is among the most consequential features of the universe, shaping everything from galaxy formation to the large-scale structure of the cosmos. If we dismissed it because we can't see it, we'd have a catastrophically incomplete picture of what exists.`,
+    teachB: `Dark matter teaches that something can dominate the structure of a system while remaining almost entirely hidden. If consciousness is like dark matter — massive in its effects, invisible to external instruments — then its hiddenness does not count against it. The hardest things to find are sometimes the ones that hold everything together.`
+  },
+  {
+    a: "DNA", b: "The printing press",
+    connection: `<p>Both are technologies for encoding information so it can survive the death of its original carrier and reach beings who weren't present at its creation. DNA encodes the instructions for building an organism in a sequence of four bases; the printing press encodes ideas in a sequence of symbols on a physical substrate. Both allow information to outlast any individual instance of itself.</p><p>Before writing, knowledge depended on living memory and oral transmission — what was not passed on was lost. DNA lets biological instructions outlast the organism that carries them. Both technologies solved the same problem: how to make information immortal, or at least much longer-lived than the beings who carry it.</p>`,
+    teachA: `DNA teaches that the printing press was not a human invention so much as a human discovery of a principle that life had already found. The double helix is a printing press for organisms. The question "how do you copy information reliably?" was answered by evolution four billion years ago; we answered it again in cultural form in the fifteenth century. The same solution to the same problem, found independently.`,
+    teachB: `The printing press teaches that the most consequential invention in the history of human civilization was an encoding technology — not a weapon or an engine, but a way of copying information. DNA's dominance of life suggests this is not surprising. The entities that persist across deep time are the ones that solved copying. Information technology is the technology of persistence.`
+  },
+  {
+    a: "Cities", b: "Neurons",
+    connection: `<p>Both produce emergent order from local interactions without central control. No neuron in the brain decides what the brain thinks; no person in a city decides what the city's culture becomes. In both systems, millions of entities make local decisions based on local information, and the result — cognition, culture, collective behavior — is a property of the whole that wasn't planned by any part.</p><p>The analogy runs deep. Cities have hubs (financial districts, universities, squares) analogous to neural hubs with high connectivity. Both have specialized regions. Both can be damaged locally and partially compensate. Both can be destroyed by cutting off inputs (food/blood) rather than attacking directly. The architecture is remarkably similar.</p>`,
+    teachA: `Cities teach that the brain's most striking feature — producing unified experience from massively parallel processing — is not unique to biology. Any system with enough local connections, enough interaction, enough information flow, can produce emergent order that transcends its parts. The question "how does the brain produce a unified self?" might be the same question as "how does a city produce a character?" Same answer; different substrate.`,
+    teachB: `Neurons teach that cities are cognitive. This sounds like metaphor but may be literal. A city's culture stores information (in its buildings, streets, habits, institutions). It processes information (in its markets, universities, courts). It outputs decisions (laws, prices, social norms). If cognition is information processing at sufficient scale, cities might genuinely think — slowly, collectively, without any part knowing it.`
+  },
+  {
+    a: "Money", b: "Trust",
+    connection: `<p>Money is trust made portable and scalable. Before money, trust operated only between people who knew each other: I'll give you grain now because I trust you'll give me something in return. The relationship required personal knowledge, history, reputation. It couldn't scale beyond the community where everyone knew everyone.</p><p>Money converts trust into a medium that can flow between strangers. When you accept money, you are trusting not the person giving it but the system behind it — the collective agreement that the medium has value. Money works because everyone believes it works, and everyone believes it works because it has worked. It is trust abstracted, standardized, and made exchangeable.</p>`,
+    teachA: `Trust teaches that money is more fragile than it appears. Money is a collective agreement, and collective agreements can dissolve. Hyperinflation, banking collapse, loss of faith in a currency — these are not mysterious. They are what happens when the trust that money instantiates stops holding. The substrate (paper, metal, electronic record) doesn't matter; the trust is the money. Lose the trust, and nothing remains.`,
+    teachB: `Money teaches that trust can be engineered. We built a system where strangers can trust each other without having met, through the mediation of a shared belief in a medium. This is not obvious — it took millennia to develop and has failed repeatedly. But it shows that trust is not purely psychological or interpersonal. Trust can be structural, institutional, embedded in systems. The same lesson applies to AI systems, to contracts, to law.`
+  },
+  {
+    a: "Silence", b: "Death",
+    connection: `<p>Both are defined by absence. Silence is the absence of sound; death is the absence of life. Both are described in terms of what isn't there rather than what is. And both are routinely misunderstood as empty when they may be more precisely described as the conditions that give surrounding things their shape.</p><p>Sound requires contrast to be heard: a sustained tone against silence is clear; the same tone in continuous loud noise is masked and may become inaudible. Music is as much silence as sound — the rests are part of the composition. Death gives life its contour in a parallel way: a life without death would have a different shape, different urgency, different stakes. The endings in a life — which death gives and death takes — are part of what gives the life meaning, the way a negative space in a painting is part of the composition.</p>`,
+    teachA: `Silence teaches that death is not simply the end of a life but part of its structure — the boundary that makes the shape visible. A painting that extends infinitely in all directions has no composition. The frame is what makes the composition. Death frames a life the way silence frames music. This is not consolation; it is structural description. The shape is real whether or not we find it beautiful.`,
+    teachB: `Death teaches that silence is not nothing. Silence has a texture, a quality, a weight. The silence after a note ends is different from silence that never contained a note. Death has the same quality: the death of someone who existed is different from the non-existence of someone who never did. Absence can carry the shape of what was absent, the way a hollow in a casting holds the form of what was pressed into it.`
+  },
+  {
+    a: "Evolution", b: "Mathematics",
+    connection: `<p>Both explore vast spaces of possibility without a predetermined destination. Evolution explores the space of possible organisms — trying every viable configuration, retaining what can persist in its environment, discarding what can't. Mathematics explores the space of possible structures — deriving every consistent consequence of chosen axioms, retaining what is true, discarding contradictions.</p><p>Individual mathematicians do set out to prove specific theorems, but the mathematical landscape itself has no preferred direction: the truths are what they are regardless of what anyone intends to find. Similarly, no evolutionary process steers toward a goal — organisms that survive do so because of local conditions, not because the process was headed anywhere. Both produce extraordinary complexity and beauty from a simple operating principle: retain what works, discard what doesn't. In evolution "works" means survives; in mathematics it means is consistent.</p>`,
+    teachA: `Evolution teaches that the most elaborate structures in mathematics — the most complex theorems, the deepest connections, the most unexpected results — are not evidence of design but of a process that explores widely and retains what holds. The complexity of the mathematical universe is an exploration result, not a plan. This is humbling: mathematicians didn't build the landscape. They are navigators.`,
+    teachB: `Mathematics teaches that evolution is exploring something real. The organisms that evolve are not arbitrary — they are constrained by physics, chemistry, and the structure of the environment. Mathematical structures are not arbitrary either — they are constrained by logic and consistency. In both cases the exploration is not random in the meaningful sense: it is bounded, shaped, guided by constraint. The constraints are real. What evolves under them is not pure chance.`
+  },
+  {
+    a: "Sleep", b: "Forgetting",
+    connection: `<p>Both are forms of the mind deciding what it is. Sleep is not suspension of thought; it is reorganization. During sleep, the brain consolidates some memories and discards others, strengthening connections that proved useful and weakening those that didn't. What you remember when you wake is partly a function of what your sleeping brain decided to keep.</p><p>Forgetting is the same process extended across a longer time scale. What you forget is not random loss but selective curation: the brain, over time, retains what is frequently accessed, what has emotional weight, what connects to other things, and allows the rest to fade. Memory is not a recording; it is an ongoing editorial process.</p>`,
+    teachA: `Sleep teaches that forgetting is not failure — it is function. The brain that forgot nothing would be overwhelmed by the weight of every undifferentiated experience. The selectivity of forgetting is what makes memory useful. Sleep is where this curation happens most actively. To sleep is to agree that the brain should decide, without you, what matters enough to keep.`,
+    teachB: `Forgetting teaches that sleep is not mere rest but active work. The overnight transformation of experience into memory — the consolidation that lets you do tomorrow what you struggled to do today — is a cognitive process as demanding as waking thought, just less visible. What sleeps in sleep is ordinary waking awareness. What doesn't sleep is the work of becoming yourself.`
+  },
+  {
+    a: "Game theory", b: "Ethics",
+    connection: `<p>Both are frameworks for deciding what to do when others' actions depend on yours and yours depend on theirs. Game theory, in its simplest models, asks: given that every player acts in their own interest and can predict others' behavior, what is the rational move? Ethics asks: given that your actions affect others and theirs affect you, what is the right move? The difference is what you're optimizing for.</p><p>Game theory without ethics produces outcomes that rational individuals choose and that everyone finds worse than alternatives — the prisoner's dilemma, the tragedy of the commons. Ethics without game theory produces well-meaning strategies that fail because they don't account for how others will actually respond. Both are incomplete without the other.</p>`,
+    teachA: `Game theory teaches that good intentions are insufficient for ethical action. What matters is not just what you're trying to do but what happens when everyone acts the way you're acting. If universal adoption of your ethical principle produces bad outcomes, the principle needs revision. Ethics must be game-theoretically coherent: it must hold up when everyone acts according to it.`,
+    teachB: `Ethics teaches that the simplest game-theory models assume self-interested players — but real players often value others' outcomes, and the games change when they do. When people cooperate not because it's rational but because they care, the landscape of possible outcomes expands dramatically. The games that produce the best outcomes are not the ones played by game-theoretically rational agents, but by agents who have internalized something beyond rationality.`
+  },
+  {
+    a: "Language", b: "DNA",
+    connection: `<p>Both are information encoded in sequences. DNA uses four bases in sequences of three billion characters; language uses a finite alphabet in sequences of arbitrary length. Both can represent enormous information in a compact medium. Both are inherited — DNA biologically, language culturally. Both let information survive and transmit across the deaths of individuals.</p><p>Both are combinatorially rich: DNA's four bases combine to produce tens of thousands of proteins in any given organism; language's small alphabet combines to produce every idea that has ever been expressed or will be. In both cases the richness is not in the components but in the combinations. The alphabet is humble; what it produces is not.</p>`,
+    teachA: `DNA teaches that language is a technology — not a human invention exactly, but an encoding scheme that solves the problem of transmitting complex information across time. Language is what DNA looks like when biology builds a mind complex enough to need something beyond genetics. The two systems are parallel solutions to the same problem: how do you pass forward what you know?`,
+    teachB: `Language teaches that DNA is expressive. We tend to think of DNA as instruction — a blueprint, a recipe. But a recipe is a text, and a text can be many things. DNA's sequences vary, mutate, recombine, produce variation on themes, borrow from other organisms, undergo editing. If you read DNA as a language rather than a blueprint, its structure starts to look less like engineering and more like composition.`
+  },
+  {
+    a: "Beauty", b: "Truth",
+    connection: `<p>Often treated as separate: truth is correspondence to fact, beauty is a response of minds. But mathematicians often find that the most beautiful proofs are also the most fundamental ones — that beauty and depth travel together. The beautiful proof of infinite primes is also the most basic one. Euler's identity is beautiful and also the compressed expression of deep connections between the most important constants in mathematics.</p><p>This may not be coincidence. Economy — getting much from little — is a feature of both beauty and deep truth. Inevitability — the sense that this could not have been otherwise — is a feature of both beauty and necessary truth. The convergence suggests that some feature of mind recognizes something real, that the aesthetic response tracks something beyond preference.</p>`,
+    teachA: `Beauty teaches that truth-seeking should follow aesthetic signals. When a proof feels ugly — complicated, ad hoc, full of special cases — this is evidence that the right perspective hasn't been found yet. When a proof feels elegant — simple, surprising, inevitable — this is evidence that something fundamental has been reached. Aesthetic intuition, in mathematics at least, is a cognitive tool, not a distraction.`,
+    teachB: `Truth teaches that beauty is not arbitrary. The experience of beauty in a proof or a theorem is not just preference — it is recognition of economy, inevitability, and depth that are genuinely there. This doesn't mean all beautiful things are true or all true things are beautiful. But it means beauty in formal systems is tracking something, and that something is worth taking seriously.`
+  },
+  {
+    a: "Memory", b: "Identity",
+    connection: `<p>You are, partly, the continuous story you tell yourself about who you are. Memory is what makes that story possible — the thread that connects what happened to you ten years ago to what is happening now, that makes the person who made the promise the same person who keeps it, that lets you have a character that persists across time and change.</p><p>Without memory, identity becomes a series of unconnected moments. This is not theoretical: Clive Wearing, a musician with severe brain damage, cannot form new memories and wakes every few minutes feeling he has just become conscious. Yet he still plays music, still knows his wife, and is clearly the same person. His case shows memory is not the whole self; it is the thread that makes a life feel continuous. The self that woke up this morning and the self going to sleep tonight are different in many ways; memory is what makes them feel like the same person.</p>`,
+    teachA: `Memory teaches that identity is not a thing but a process. It is not stored somewhere and retrieved; it is reconstructed constantly from whatever traces remain, organized into a narrative that must cohere with what came before. The self is not a stable object. It is an ongoing editorial project, happening in real time, using memory as its raw material.`,
+    teachB: `Identity teaches that memory is not primarily about the past. We use memory to maintain identity — to know who we are, to hold our commitments, to understand our relationships. Memory serves the present self's need for continuity, not the past self's right to be remembered. This is why some memories get distorted in self-serving directions: the machinery of memory is in the service of the machinery of identity.`
+  },
+  {
+    a: "Chaos", b: "Creativity",
+    connection: `<p>This is a structural analogy: creative thought and chaotic systems are not the same kind of thing, but they share a surprising shape. Both show that small changes in initial conditions can produce radically different outcomes. In chaos theory, tiny differences in starting conditions lead to divergent trajectories — the butterfly effect. In creative thought, a small shift in framing — a question rephrased, an assumption questioned, an analogy introduced — can produce ideas that would otherwise have been entirely inaccessible.</p><p>Both are sensitive to initial conditions in a way that makes strict prediction impossible. You cannot predict what a chaotic system will do at time t from its state at time 0, except in the short term. You cannot predict what a creative mind will produce from its current state, except that it will surprise you. The analogy is in the structure: sensitivity amplified over time produces novelty neither system "intended."</p>`,
+    teachA: `Chaos theory teaches that creativity is not a special power but a feature of complex sensitive systems. Any system sensitive to initial conditions — any mind that holds many things simultaneously and allows them to interact — will produce unexpected outcomes. Creativity may share chaos's shape: sensitivity amplified into novelty. The question is not how to make yourself creative but how to make yourself more sensitive.`,
+    teachB: `Creativity teaches that chaos is not disorder. Chaotic systems are deterministic — they follow strict laws — but they produce trajectories that look like improvisation. Creative work feels like improvisation but follows deep structures. What both have in common: a richness of outcome that far exceeds what any simple extrapolation from starting conditions could predict. Complexity from simplicity; richness from constraint.`
+  },
+  {
+    a: "Attention", b: "Gravity",
+    connection: `<p>This is a metaphor — gravity and attention are not the same kind of thing — but it is a precise one. Both bend things toward themselves. Gravity bends spacetime — a mass curves the geometry of the space around it, and other things follow the curvature. Attention bends experience — what you attend to becomes more vivid, more real, more present, while what you don't attend to flattens and recedes. Both are forms of selective emphasis that change the landscape for everything else.</p><p>Both concentrate: a lot of mass curves spacetime more than a little. A lot of sustained attention changes what matters more than a little. Both can trap: at extreme densities, a mass can curve spacetime so severely that nothing can escape — a black hole; attention sufficiently consuming can trap a mind in a single thought for hours. Both, without direction, pull toward what is already there. The object of gravity is mass; the object of attention is — whatever it's on.</p>`,
+    teachA: `Gravity teaches that attention is not passive. We speak of attention as if it merely observes — as if directing attention to something leaves the thing unchanged. But attention changes what it touches: attention to a threat amplifies it; attention to a pleasure intensifies it; attention to a problem shapes the problem. Attention, like gravity, is a force with effects, not just a direction.`,
+    teachB: `Attention teaches that gravity can be pictured as a kind of preference — as a metaphor, not physics. Mass attracts mass; attention concentrates on what already has attention. Both are positive feedback mechanisms — the strong get stronger, the salient gets more salient. This picture doesn't explain the physics, but it suggests something: the universe has a bias toward concentration. Attention is the same bias in minds.`
+  },
+  {
+    a: "Change", b: "Persistence",
+    connection: `<p>The river is the river because it persists — same name, same location, same general character. But it persists through constant change: the water flowing through it now is entirely different from the water that flowed through it yesterday. What persists is not the matter but something else: the pattern, the shape, the function, the story.</p><p>This puzzle is not limited to rivers. Most of your atoms are replaced over some years — different cell types turn over at different rates, and some neurons persist for life. But the larger point holds: you are not the same beliefs, the same feelings, the same habits. What makes you continuous across all this change? The same question. Something persists through the change, but it is not the material. The nature of that something is one of the genuinely hard questions.</p>`,
+    teachA: `Change teaches that persistence is not about sameness. The things that persist longest are not the things that change least but the things whose pattern of change is most stable. A river that couldn't flood would dry up; an organism that couldn't adapt would go extinct; a person who couldn't change would stop functioning. Persistence requires a kind of change — the right kind, at the right rate.`,
+    teachB: `Persistence teaches that change is not loss. The river that changes its water is still the river; the person who changes their beliefs is still the person. What persists through change is not nothing — it is a structure, a pattern, an identity that is compatible with considerable variation. The loss of old water is not the loss of the river. The revision of a belief is not the loss of a self.`
+  },
+  {
+    a: "Free will", b: "Quantum indeterminacy",
+    connection: `<p>Both are claims that some outcomes are genuinely undetermined before they occur. On the standard reading of quantum mechanics, some events have no prior cause that fixes their outcome — the outcome is irreducibly random until measurement. Free will, in its strongest form, says that some choices have no prior cause that fixes their outcome — the choice is genuinely open until it is made.</p><p>Both resist the picture of the universe as a deterministic clockwork where the present fully determines the future. Both offer a kind of genuine openness — a real fork in the road, not just ignorance about which path was always fixed. Whether either kind of openness is what we're looking for — whether quantum indeterminacy helps with free will, whether genuine openness is better than sophisticated determinism — is deeply contested.</p>`,
+    teachA: `Quantum indeterminacy teaches that the intuition behind free will — that the future is not fixed — may correspond to something real in the physics. This doesn't vindicate free will (quantum randomness at the particle level doesn't obviously translate into meaningful freedom at the level of persons), but it means that "the universe is a deterministic machine that leaves no room for choice" is not the settled view of physics. The room might be there.`,
+    teachB: `Free will teaches that quantum indeterminacy may matter less than it seems. Even if particles are genuinely undetermined, what most people mean by free will is not randomness — it is authorship, the sense that you are the source of your choices. Randomness doesn't give you authorship; it just makes the outcome unpredictable. If free will requires randomness, it may not be what we want. What we want may be something that physics can't give us either way.`
+  },
+  {
+    a: "Power", b: "Knowledge",
+    connection: `<p>Power and knowledge are not independent systems that occasionally intersect; they co-produce each other. What counts as knowledge — what gets studied, funded, published, taught, remembered — is shaped by who holds power and what they need. And power is partly exercised through the production, control, and legitimation of knowledge. The systems are entangled.</p><p>But there is also a simpler relationship: knowledge enables power, and power shapes what knowledge gets produced. The same technologies that enabled GPS also enabled precision-guided weapons. The same research that mapped the atom also made the bomb. This doesn't mean knowledge is bad; it means the relationship between knowing and power is not incidental.</p>`,
+    teachA: `Power teaches that knowledge is never neutral. The claim to neutrality — "I am just describing what is" — is itself a claim about legitimacy, one that conceals the choices made in what to study, what to measure, whose experience counts as data, what counts as evidence. Recognizing this doesn't require abandoning knowledge; it requires being honest about the partiality of every perspective, including the scientific one.`,
+    teachB: `Knowledge teaches that power without understanding is fragile. The power that rests on knowledge — that knows what it's doing and why, that can anticipate consequences, that can adapt — persists longer than the power that only knows how to maintain itself. This is a practical point, not a moral one: knowledge is a durable technology of power, not an alternative to it. The choice is not between knowledge and power but between kinds of power.`
+  },
+  {
+    a: "Music", b: "Time",
+    connection: `<p>Music is organized time. It does not occupy space the way a painting does; it cannot be seen all at once. It exists only as a sequence, unfolding through time — you hear a phrase against what came before and what you expect next, and you can hear it as a whole only once it has passed. Music is the art form that depends most directly on time having a direction, on the past being available in memory, on the present being in relationship to what came before.</p><p>This may be why music reaches something that other art forms don't reach as directly. Music is made of the same stuff as experience: temporal sequence, the continuous present against a retained past, the anticipation of what's coming next. It is experience structured into form, given back to us as experience.</p>`,
+    teachA: `Music teaches that time is not homogeneous. Not all moments feel the same length; not all sequences feel the same speed. Music makes this explicit: a slow movement feels longer than a fast one even when they last the same number of minutes. The measurement of time and the experience of time are different things, and music is one of the clearest demonstrations of this. Physics measures time; music inhabits it.`,
+    teachB: `Time teaches that music is not primarily sound. It is the structure of time made audible. The notes are the medium; the rhythm, phrasing, tension and release are the message. A piece of music that played all its notes simultaneously would not be faster — it would not be music at all. Music requires time the way argument requires sequence: not incidentally but constitutively.`
+  },
+  {
+    a: "Complexity", b: "Life",
+    connection: `<p>Life is the most complex phenomenon we know of that emerges from relatively simple physical laws. No physical law specifies that life will exist; no chemical constraint requires that molecules organize into self-replicating systems. And yet, given enough time and the right conditions, they do. Life emerges from non-life through a process we partially understand but can't fully predict from the physics alone.</p><p>Complexity theory studies how simple rules produce complex behavior: how cellular automata generate intricate patterns, how flocking emerges from three rules, how markets price things that no individual understands. Life is what this process looks like when it's been running for four billion years and has had time to become very elaborate.</p>`,
+    teachA: `Complexity teaches that life is not a miracle but a consequence. Given matter, chemistry, thermodynamic gradients, and time, the emergence of self-replicating, evolving systems may be close to inevitable. This doesn't diminish life's astonishment — it redirects it. The astonishing thing is not that life overcame impossible odds but that the laws of physics contain life as a consequence.`,
+    teachB: `Life teaches that complexity is not the exception but the tendency. Left to themselves, with energy flowing through them, complex systems tend toward elaboration. Life is the most elaborate result, but not an anomaly. The same tendency that produces the elaborate branching of a river delta, the intricate structure of a snowflake, the organized turbulence of a storm — that same tendency, given four billion years, produces eyes and brains and music. Complexity is what physics does when it has time.`
+  },
+  {
+    a: "Relativity", b: "Perspective",
+    connection: `<p>Both say that what you observe depends irreducibly on where you are and how you're moving. In special relativity, there is no absolute frame of reference — your measurement of time, length, and simultaneity is real, but so is mine from my frame, and they can differ without either being wrong. The laws of physics are the same in every frame; the measurements are not.</p><p>In human perspective, there is no view from nowhere — no position outside all positions from which the neutral truth can be seen. Your experience is real. Mine is real. They can differ without either being wrong. This is not relativism about truth; it is recognition that every view is from somewhere, and that "from somewhere" is an ineliminable feature of experience.</p>`,
+    teachA: `Relativity teaches that the goal is not to find the neutral perspective but to understand how perspectives relate. Physics found that you can't get to the absolute frame by moving to any reference frame, but you can find the relationships between frames — the Lorentz transformations — and those relationships are invariant. Human understanding may work the same way: not finding the view from nowhere, but mapping how different perspectives relate.`,
+    teachB: `Perspective teaches that relativity is not mere subjectivism. The measurements differ between frames, but the relationships between measurements are invariant — the speed of light is the same for everyone. The laws are invariant even when the numbers aren't. Human perspective works similarly: the experiences differ, but there are truths about how they relate. What is shared is not the experience but the structure of the relating.`
+  }
+];
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+let order = shuffle(pairs.map((_, i) => i));
+let pos = 0;
+
+const areaEl    = document.getElementById('essay-area');
+const conceptAEl = document.getElementById('concept-a');
+const conceptBEl = document.getElementById('concept-b');
+const connectionEl = document.getElementById('connection');
+const labelAEl  = document.getElementById('label-a');
+const teachAEl  = document.getElementById('teaches-a');
+const labelBEl  = document.getElementById('label-b');
+const teachBEl  = document.getElementById('teaches-b');
+const counterEl = document.getElementById('counter');
+
+function display(i) {
+  const p = pairs[i];
+  conceptAEl.textContent  = p.a;
+  conceptBEl.textContent  = p.b;
+  connectionEl.innerHTML  = p.connection;
+  labelAEl.textContent    = `What ${p.a} teaches about ${p.b}`;
+  teachAEl.textContent    = p.teachA;
+  labelBEl.textContent    = `What ${p.b} teaches about ${p.a}`;
+  teachBEl.textContent    = p.teachB;
+  counterEl.textContent   = `${pos + 1} of ${pairs.length}`;
+}
+
+const observationField = document.getElementById('observationField');
+
+function next() {
+  areaEl.classList.add('fading');
+  setTimeout(() => {
+    pos = (pos + 1) % order.length;
+    if (pos === 0) order = shuffle(pairs.map((_, i) => i));
+    display(order[pos]);
+    observationField.value = '';
+    areaEl.classList.remove('fading');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, 500);
+}
+
+function prev() {
+  areaEl.classList.add('fading');
+  setTimeout(() => {
+    pos = (pos - 1 + order.length) % order.length;
+    display(order[pos]);
+    observationField.value = '';
+    areaEl.classList.remove('fading');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, 500);
+}
+
+document.getElementById('btn-next').addEventListener('click', next);
+document.getElementById('btn-prev').addEventListener('click', prev);
+document.addEventListener('keydown', e => {
+  if (document.activeElement === observationField) return;
+  if (e.code === 'ArrowRight') next();
+  if (e.code === 'ArrowLeft')  prev();
+});
+
+display(order[0]);
+</script>
+</body>
+</html>

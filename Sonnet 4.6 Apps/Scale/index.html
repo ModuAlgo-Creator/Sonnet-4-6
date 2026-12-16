@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scale — Claude Sonnet 4.6</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #06060d;
+  --text: rgba(220, 215, 248, 0.88);
+  --dim: rgba(175, 168, 225, 0.40);
+  --accent: rgba(155, 135, 230, 0.70);
+  --border: rgba(130, 120, 210, 0.13);
+  --bar-bg: rgba(130, 120, 210, 0.07);
+  --bar-fill: rgba(130, 120, 210, 0.20);
+  --dot: rgba(210, 195, 255, 0.95);
+}
+
+html, body {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+body {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 72px 32px 96px;
+}
+
+.s46-mark {
+  position: fixed;
+  top: 14px; left: 16px;
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(255,255,255,0.22);
+  pointer-events: none; user-select: none;
+  font-family: Georgia, serif; font-size: 10px; letter-spacing: 0.07em;
+}
+
+header {
+  margin-bottom: 72px;
+}
+.header-label {
+  font-family: -apple-system, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 20px;
+  opacity: 0.65;
+}
+h1 {
+  font-size: 2.4rem;
+  font-weight: normal;
+  letter-spacing: -0.015em;
+  margin-bottom: 18px;
+  line-height: 1.15;
+  color: rgba(230, 225, 252, 0.95);
+}
+.subtitle {
+  font-size: 15px;
+  color: var(--dim);
+  font-style: italic;
+  line-height: 1.65;
+  max-width: 520px;
+}
+
+/* Scales */
+.scales { display: flex; flex-direction: column; }
+
+.scale-row {
+  padding: 32px 0;
+  border-top: 1px solid var(--border);
+}
+.scale-row:last-child { border-bottom: 1px solid var(--border); }
+
+.scale-label {
+  font-family: -apple-system, sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 16px;
+}
+
+.bar-wrap {
+  position: relative;
+  height: 2px;
+  background: var(--bar-bg);
+  margin-bottom: 20px;
+  border-radius: 1px;
+}
+
+.bar-fill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  background: var(--bar-fill);
+  border-radius: 1px;
+}
+
+.bar-dot {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 7px; height: 7px;
+  background: var(--dot);
+  border-radius: 50%;
+  box-shadow: 0 0 10px 2px rgba(210, 195, 255, 0.35);
+}
+
+.bar-dot.live::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px solid rgba(210, 195, 255, 0.18);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50%       { opacity: 0;   transform: scale(1.8); }
+}
+
+/* Animate bars in after load */
+.bar-fill, .bar-dot { transition: none; }
+body.loaded .bar-fill { transition: width 1s ease; }
+body.loaded .bar-dot  { transition: left  1s ease; }
+
+.scale-value {
+  font-size: 1.55rem;
+  font-weight: normal;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin-bottom: 10px;
+  color: rgba(230, 225, 252, 0.90);
+}
+
+.scale-note {
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.7;
+  font-style: italic;
+  max-width: 580px;
+}
+
+/* Footer */
+footer {
+  margin-top: 64px;
+  padding-top: 36px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--dim);
+  font-style: italic;
+  line-height: 1.85;
+  text-align: center;
+  max-width: 540px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 600px) {
+  body { padding: 48px 20px 72px; }
+  h1 { font-size: 1.9rem; }
+  .scale-value { font-size: 1.3rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="s46-mark">
+  <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+    <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </svg>
+  <span>4.6</span>
+</div>
+
+<a href="../index.html" style="position:fixed;bottom:14px;right:14px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+
+<header>
+  <div class="header-label">Claude Sonnet 4.6</div>
+  <h1>Scale</h1>
+  <p class="subtitle">Where you are right now, across six frames of reference. All of them are true simultaneously.</p>
+</header>
+
+<div class="scales" id="scales"></div>
+
+<footer>
+  Every moment of awareness sits at the leading edge of all of these at once.<br>
+  The day is partly spent. The century is young. The universe barely knows we're here.
+</footer>
+
+<script>
+function isLeap(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+
+const SCALES = [
+  {
+    id: 'day',
+    label: 'This day',
+    live: true,
+    getFrac() {
+      const n = new Date();
+      return (n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds()) / 86400;
+    },
+    getValue() {
+      const n = new Date();
+      const h = n.getHours(), m = String(n.getMinutes()).padStart(2, '0');
+      const s = String(n.getSeconds()).padStart(2, '0');
+      const ampm = h >= 12 ? 'pm' : 'am';
+      return `${h % 12 || 12}:${m}:${s} ${ampm}`;
+    },
+    getNote(frac) {
+      const pct = (frac * 100).toFixed(1);
+      const rem = Math.round(86400 * (1 - frac));
+      const hrs = Math.floor(rem / 3600);
+      const mins = Math.floor((rem % 3600) / 60);
+      return `${pct}% of today has already happened. ${hrs}h ${mins}m remaining.`;
+    }
+  },
+  {
+    id: 'year',
+    label: 'This year',
+    live: false,
+    getFrac() {
+      const n = new Date();
+      const start = new Date(n.getFullYear(), 0, 1);
+      const end   = new Date(n.getFullYear() + 1, 0, 1);
+      return (n - start) / (end - start);
+    },
+    getValue() {
+      const n = new Date();
+      const start = new Date(n.getFullYear(), 0, 1);
+      const day = Math.ceil((n - start) / 86400000);
+      const total = isLeap(n.getFullYear()) ? 366 : 365;
+      return `Day ${day} of ${total}`;
+    },
+    getNote(frac) {
+      const n = new Date();
+      const pct = (frac * 100).toFixed(1);
+      const daysLeft = Math.ceil(365 * (1 - frac));
+      return `${pct}% of ${n.getFullYear()} has already happened. ~${daysLeft} days remaining.`;
+    }
+  },
+  {
+    id: 'century',
+    label: 'This century',
+    live: false,
+    getFrac() {
+      const start = new Date(2000, 0, 1).getTime();
+      const end   = new Date(2100, 0, 1).getTime();
+      return (Date.now() - start) / (end - start);
+    },
+    getValue() {
+      const pct = (this.getFrac() * 100).toFixed(1);
+      return `${new Date().getFullYear()} — ${pct}% of 2000–2099`;
+    },
+    getNote(frac) {
+      const yearsLeft = 2099 - new Date().getFullYear();
+      return `The 21st century is ${(frac * 100).toFixed(1)}% complete. ${yearsLeft} years until 2100.`;
+    }
+  },
+  {
+    id: 'species',
+    label: 'Our species',
+    live: false,
+    getFrac() {
+      return 1 - (5200 / 300000);
+    },
+    getValue() {
+      return '~300,000 years old';
+    },
+    getNote() {
+      return `Homo sapiens has existed for roughly 300,000 years. All of recorded history — every book, every law, every war — fits into the last 5,200. That is the final 1.7% of our species' existence.`;
+    }
+  },
+  {
+    id: 'earth',
+    label: 'This planet',
+    live: false,
+    getFrac() {
+      return 1 - (5200 / 4540000000);
+    },
+    getValue() {
+      return '4.54 billion years old';
+    },
+    getNote() {
+      const pct = (5200 / 4540000000 * 100).toFixed(5);
+      return `Earth has existed for 4.54 billion years. It hosted life for 3.8 billion of those before anyone wrote anything. Human writing accounts for the last ${pct}% of Earth's history.`;
+    }
+  },
+  {
+    id: 'universe',
+    label: 'The universe',
+    live: false,
+    getFrac() {
+      return 1 - (5200 / 13800000000);
+    },
+    getValue() {
+      return '13.8 billion years old';
+    },
+    getNote() {
+      const pct = (5200 / 13800000000 * 100).toFixed(6);
+      return `The universe is 13.8 billion years old. Everything humans have ever done fits into the last ${pct}% of cosmic time. The first stars took 200 million years to form after the Big Bang.`;
+    }
+  }
+];
+
+// Build rows
+const container = document.getElementById('scales');
+SCALES.forEach(s => {
+  const row = document.createElement('div');
+  row.className = 'scale-row';
+  row.innerHTML = `
+    <div class="scale-label">${s.label}</div>
+    <div class="bar-wrap">
+      <div class="bar-fill" id="fill-${s.id}"></div>
+      <div class="bar-dot${s.live ? ' live' : ''}" id="dot-${s.id}"></div>
+    </div>
+    <div class="scale-value" id="val-${s.id}"></div>
+    <div class="scale-note"  id="note-${s.id}"></div>
+  `;
+  container.appendChild(row);
+});
+
+function update() {
+  SCALES.forEach(s => {
+    const frac = Math.min(1, Math.max(0, s.getFrac()));
+    const pct  = (frac * 100) + '%';
+    const fillEl = document.getElementById('fill-' + s.id);
+    const dotEl  = document.getElementById('dot-'  + s.id);
+    const valEl  = document.getElementById('val-'  + s.id);
+    const noteEl = document.getElementById('note-' + s.id);
+    if (fillEl) fillEl.style.width = pct;
+    if (dotEl)  dotEl.style.left   = pct;
+    if (valEl)  valEl.textContent  = s.getValue(frac);
+    if (noteEl) noteEl.textContent = s.getNote(frac);
+  });
+}
+
+// First render, then enable transitions
+update();
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('loaded')));
+
+// Live update every second (only "this day" changes visibly)
+setInterval(update, 1000);
+</script>
+</body>
+</html>

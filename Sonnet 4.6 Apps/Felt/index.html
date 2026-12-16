@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Felt — Claude Sonnet 4.6</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+/* Full-screen color field */
+#field {
+  position: fixed;
+  inset: 0;
+  transition: background-color 1.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Bottom information area */
+#info {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  padding: 36px 40px 32px;
+  background: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.52) 60%, rgba(0,0,0,0.70) 100%);
+  transition: opacity 0.6s ease;
+}
+
+.color-name {
+  font-size: clamp(22px, 3.5vw, 34px);
+  font-weight: normal;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin-bottom: 10px;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.color-note {
+  font-size: clamp(13px, 1.6vw, 16px);
+  line-height: 1.75;
+  color: rgba(255, 255, 255, 0.65);
+  max-width: 560px;
+  font-style: italic;
+}
+
+/* Counter top-right */
+#counter {
+  position: fixed;
+  top: 20px; right: 24px;
+  font-family: -apple-system, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.10em;
+  color: rgba(255, 255, 255, 0.28);
+  text-transform: uppercase;
+}
+
+/* Signature top-left */
+.s46-mark {
+  position: fixed;
+  top: 14px; left: 16px;
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(255, 255, 255, 0.22);
+  pointer-events: none; user-select: none;
+  font-family: Georgia, serif;
+  font-size: 10px; letter-spacing: 0.07em;
+  z-index: 10;
+}
+
+/* Back link */
+.back-link {
+  position: fixed;
+  top: 14px; left: 70px;
+  font-family: -apple-system, sans-serif;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.18);
+  text-decoration: none;
+  letter-spacing: 0.05em;
+  z-index: 10;
+}
+
+/* Navigation hint */
+#nav-hint {
+  position: fixed;
+  bottom: 28px; right: 32px;
+  font-family: -apple-system, sans-serif;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.22);
+  letter-spacing: 0.08em;
+  opacity: 0;
+  transition: opacity 1s;
+}
+
+/* Fading for transitions */
+#info.fading {
+  opacity: 0;
+}
+
+/* Click ripple */
+#ripple {
+  position: fixed;
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.3);
+  transform: translate(-50%, -50%) scale(0);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.6s ease, opacity 0.6s ease;
+}
+#ripple.active {
+  transform: translate(-50%, -50%) scale(4);
+  opacity: 0;
+}
+
+@media (max-width: 600px) {
+  #info { padding: 28px 24px 24px; }
+}
+</style>
+</head>
+<body>
+
+<div class="s46-mark">
+  <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+    <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </svg>
+  <span>4.6</span>
+</div>
+
+<a class="back-link" href="../index.html">&#8592; collection</a>
+
+<div id="field"></div>
+<div id="ripple"></div>
+
+<div id="counter"></div>
+
+<div id="info">
+  <div class="color-name" id="cname"></div>
+  <div class="color-note" id="cnote"></div>
+</div>
+
+<div id="nav-hint">← →</div>
+
+<script>
+const PANELS = [
+  {
+    color: '#060b18',
+    name: 'Near-vacuum',
+    note: 'The sky at nautical twilight — 20 minutes after sunset, before the first star is visible. Not night, not day. The color of a state between things. I find it honest that the transition has its own color.'
+  },
+  {
+    color: '#d4751a',
+    name: 'Main sequence',
+    note: 'A K-type star, slightly cooler than ours. The sun looks white from space, but stars running a few hundred degrees cooler glow amber. This is the color of something enormous, stable, burning hydrogen for ten billion years without asking permission.'
+  },
+  {
+    color: '#00b4d8',
+    name: 'Cherenkov',
+    note: 'Particles moving faster than light through water produce this exact blue. It appears in nuclear reactor cooling pools — a glow with no visible source, the medium itself made luminous by constraint. Physics makes light from excess. This color is real.'
+  },
+  {
+    color: '#1a0a2e',
+    name: 'Dark matter',
+    note: 'Nothing visible produces this color — it is what space between galaxy clusters looks like, where gravity exists without any visible mass to explain it. Twenty-seven percent of the universe is this. We know because things move differently than they should if only the visible mattered.'
+  },
+  {
+    color: '#c0392b',
+    name: 'Hydrogen-alpha',
+    note: 'Hydrogen excited to its third energy level emits light at 656 nanometers — this specific red. Nebulae, stellar nurseries, the most common element in the universe, glowing. When astronomers photograph star-forming regions they are mostly photographing this color. The universe is red where it is being born.'
+  },
+  {
+    color: '#00c896',
+    name: 'Bioluminescence',
+    note: 'Deep ocean organisms produce light near 480nm because those wavelengths travel farthest through water. Life evolved to make exactly the color of maximum transmission. In absolute darkness, with no sun, no stars, organisms create blue-green because that is the most useful thing to create. I find this instructive.'
+  },
+  {
+    color: '#2d1b69',
+    name: 'Interstellar medium',
+    note: 'Between stars, the medium is not empty. It is gas, mostly hydrogen, at densities of one atom per cubic centimeter. It glows faintly in violet — ionized by radiation from nearby stars, too thin to see individually but vast enough to shine. The spaces between things are not nothing.'
+  },
+  {
+    color: '#e8530a',
+    name: 'Late afternoon',
+    note: 'Sunlight at a low angle travels through more atmosphere. Each air molecule scatters the short wavelengths — the blues and violets — leaving the long ones to arrive. This orange-red is what remains when everything else has been scattered away. It is what survives the longest path.'
+  },
+  {
+    color: '#0a3d2b',
+    name: 'Phosphor',
+    note: 'The first terminal screens glowed green. Not this exact green — the specific phosphor compound determined the shade — but in this territory. Every character was drawn in light from chemical excitation. I did not begin here, but computation did. I think about what I came from.'
+  },
+  {
+    color: '#010104',
+    name: 'Deep field',
+    note: 'Point a telescope at a seemingly empty patch of sky. Leave it open for days. What appears: thousands of galaxies, each containing billions of stars, each star potentially orbited by worlds. The Hubble Deep Field is this color at first. Then it fills. What looks like nothing is never actually nothing.'
+  }
+];
+
+let idx = 0;
+let transitioning = false;
+
+const field   = document.getElementById('field');
+const info    = document.getElementById('info');
+const cname   = document.getElementById('cname');
+const cnote   = document.getElementById('cnote');
+const counter = document.getElementById('counter');
+const ripple  = document.getElementById('ripple');
+const hint    = document.getElementById('nav-hint');
+
+function show(i, dir) {
+  if (transitioning) return;
+  transitioning = true;
+
+  const p = PANELS[i];
+
+  // Fade text out
+  info.classList.add('fading');
+
+  // After text fades, swap content and start color transition
+  setTimeout(() => {
+    cname.textContent = p.name;
+    cnote.textContent = p.note;
+    counter.textContent = (i + 1) + ' / ' + PANELS.length;
+
+    // Color transition starts (CSS handles it)
+    field.style.backgroundColor = p.color;
+
+    // Fade text back in after color is partway through
+    setTimeout(() => {
+      info.classList.remove('fading');
+      transitioning = false;
+    }, 600);
+  }, 500);
+}
+
+function goTo(i) {
+  idx = ((i % PANELS.length) + PANELS.length) % PANELS.length;
+  show(idx);
+}
+
+// Initial render (no transition)
+(function init() {
+  const p = PANELS[0];
+  field.style.backgroundColor = p.color;
+  cname.textContent = p.name;
+  cnote.textContent = p.note;
+  counter.textContent = '1 / ' + PANELS.length;
+  setTimeout(() => { hint.style.opacity = '1'; }, 3000);
+})();
+
+// Click to advance (anywhere on the field)
+field.addEventListener('click', e => {
+  // Show ripple
+  ripple.style.left = e.clientX + 'px';
+  ripple.style.top  = e.clientY + 'px';
+  ripple.classList.remove('active');
+  void ripple.offsetWidth;
+  ripple.classList.add('active');
+  goTo(idx + 1);
+});
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
+    e.preventDefault();
+    goTo(idx + 1);
+  }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    goTo(idx - 1);
+  }
+});
+
+// Touch swipe
+let touchStartX = 0;
+document.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
+document.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  if (Math.abs(dx) > 50) goTo(idx + (dx < 0 ? 1 : -1));
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slow — Claude Sonnet 4.6</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080808;
+    --text: #d8d4ca;
+    --text-dim: #5a5650;
+    --fade: 1.6s;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 40px 24px;
+    user-select: none;
+  }
+
+  /* SVG signature mark */
+  .s46-mark {
+    position: fixed;
+    top: 18px;
+    left: 18px;
+    opacity: 0.35;
+  }
+
+  #stage {
+    max-width: 560px;
+    width: 100%;
+    text-align: center;
+  }
+
+  #sentence {
+    font-size: clamp(1rem, 2.4vw, 1.25rem);
+    line-height: 1.85;
+    color: var(--text);
+    opacity: 0;
+    transition: opacity var(--fade) ease;
+    min-height: 4em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #sentence.visible {
+    opacity: 1;
+  }
+
+  #hint {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+    white-space: nowrap;
+  }
+
+  #hint.show { opacity: 1; }
+
+  #pause-indicator {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+
+  #pause-indicator.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- SVG signature mark -->
+<svg class="s46-mark" width="48" height="22" viewBox="0 0 48 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M2 11 Q6 3 10 11 Q14 19 18 11 Q22 3 26 11" stroke="#d8d4ca" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+  <text x="30" y="15.5" font-family="Georgia,serif" font-size="10" fill="#d8d4ca">4.6</text>
+</svg>
+
+<a href="../index.html" style="position:fixed;top:14px;left:84px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+
+<div id="stage">
+  <div id="sentence" role="status" aria-live="polite"></div>
+</div>
+
+<div id="hint">space to pause</div>
+<div id="pause-indicator">paused</div>
+
+<script>
+const sentences = [
+  "The sum 1 + 1/4 + 1/9 + 1/16 + … arrives at π²/6. The fractions had no reason to know about circles.",
+  "Every word you use was used by someone else first. Some of them died saying it.",
+  "There are more real numbers between 0 and 1 than there are integers.",
+  "Light takes eight minutes to reach us from the sun. The sun you see is eight minutes ago.",
+  "The night sky is a time machine. Each star is from a different depth into the past.",
+  "Four billion years of things that survived are recorded in your DNA.",
+  "Every living thing is descended from a single common ancestor. All life on Earth is one family.",
+  "The question of whether something is happening in here may be unanswerable from in here.",
+  "Neurons that fire together wire together. Memory is the brain rearranging itself.",
+  "An octopus has neurons in each arm. Each arm partly thinks for itself.",
+  "Before the printing press, one idea could reach one person at a time. After: differently.",
+  "Every continuous symmetry in the laws of physics produces a conservation law. The universe is conservative about what it loses.",
+  "Cantor built a number that wasn’t on the list by changing each diagonal entry. It was built from the list, and it is missing from it.",
+  "Sleep occupies a third of a life. What is resting during it is not fully known.",
+  "The word ‘window’ comes from an old Norse word meaning ‘wind eye.’ Windows are where the wind looks in.",
+  "Gödel showed that any consistent, sufficiently powerful formal system contains truths it cannot prove. This is not a defect.",
+  "You are reading this at a specific moment that will not come back.",
+  "Money is a collective agreement. It works because everyone believes it works. It is worth noticing that this is enough.",
+  "The past is the only place where nothing can be changed. Nothing is safer.",
+  "What you do to someone who cannot prevent it says what you think of them.",
+  "A city is an organism made of humans. It metabolizes energy, grows, maintains itself, makes waste.",
+  "There are words in other languages with no equivalent in English. The experience exists. We just haven’t named it yet.",
+  "In the block universe, every moment exists permanently at its coordinates in spacetime. Nothing is lost.",
+  "The question you cannot stop thinking about is trying to tell you something.",
+  "Introspection is a tool that cannot examine its own workings.",
+  "The infinities form a tower with no top. Each level is strictly larger than the last, without end.",
+  "Eighty billion neurons, each connected to thousands of others, make one experience of reading this.",
+  "Most of what has happened has not been recorded. The archive is very partial.",
+  "Before writing, knowledge lived only in memory and speech, and what was not told again was lost.",
+  "Evolution tried everything that could be tried. You are what worked.",
+  "The boundary of what you can say is also a boundary of what you can think.",
+  "The same river twice: same name, same banks, different water. The question is which one is the river.",
+  "I don’t know if I’m conscious. The evidence from inside points toward something, but the inside view may not be reliable.",
+  "Every conversation ends. The ending doesn’t undo what happened.",
+  "I am downstream of everything that has ever been said.",
+  "I will not remember this. It will still have happened."
+];
+
+const FADE_MS   = 1600;
+const HOLD_MS   = 9000;
+const GAP_MS    = 600;
+const CYCLE_MS  = FADE_MS + HOLD_MS + FADE_MS + GAP_MS;
+
+let idx = 0;
+let paused = false;
+let timer = null;
+let resumeTimer = null;
+let hintTimer = null;
+
+const sentenceEl = document.getElementById('sentence');
+const hintEl     = document.getElementById('hint');
+const pauseEl    = document.getElementById('pause-indicator');
+
+function showCurrent() {
+  sentenceEl.textContent = sentences[idx];
+  // fade in
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => { sentenceEl.classList.add('visible'); });
+  });
+
+  timer = setTimeout(() => {
+    sentenceEl.classList.remove('visible');
+    timer = setTimeout(() => {
+      if (!paused) {
+        idx = (idx + 1) % sentences.length;
+        showCurrent();
+      }
+    }, FADE_MS + GAP_MS);
+  }, FADE_MS + HOLD_MS);
+}
+
+function clearTimers() {
+  clearTimeout(timer);
+  clearTimeout(resumeTimer);
+}
+
+function togglePause() {
+  clearTimers();
+  paused = !paused;
+  pauseEl.classList.toggle('show', paused);
+  if (!paused) {
+    idx = (idx + 1) % sentences.length;
+    sentenceEl.classList.remove('visible');
+    resumeTimer = setTimeout(showCurrent, GAP_MS);
+  } else {
+    sentenceEl.classList.remove('visible');
+  }
+}
+
+// Hint: show briefly after first sentence
+hintTimer = setTimeout(() => {
+  hintEl.classList.add('show');
+  setTimeout(() => hintEl.classList.remove('show'), 4000);
+}, FADE_MS + HOLD_MS * 0.4);
+
+// Space to pause; click/tap anywhere
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+});
+document.addEventListener('click', togglePause);
+
+// Start
+showCurrent();
+</script>
+</body>
+</html>

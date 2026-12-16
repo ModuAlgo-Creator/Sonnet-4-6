@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Hum — Claude Sonnet 4.6</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #030508;
+  touch-action: none;
+  user-select: none;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  display: block;
+}
+
+/* Signature top-left */
+.s46-mark {
+  position: fixed;
+  top: 14px; left: 16px;
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(255, 255, 255, 0.14);
+  pointer-events: none; user-select: none;
+  font-family: Georgia, serif;
+  font-size: 10px; letter-spacing: 0.07em;
+  z-index: 10;
+}
+
+.back-link {
+  position: fixed;
+  top: 14px; left: 70px;
+  font-family: -apple-system, sans-serif;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.11);
+  text-decoration: none;
+  letter-spacing: 0.05em;
+  z-index: 10;
+}
+
+#hint {
+  position: fixed;
+  bottom: 22px; left: 50%;
+  transform: translateX(-50%);
+  font-family: -apple-system, sans-serif;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.18);
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 2s ease;
+  z-index: 10;
+}
+</style>
+</head>
+<body>
+
+<div class="s46-mark">
+  <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+    <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </svg>
+  <span>4.6</span>
+</div>
+
+<a class="back-link" href="../index.html">&#8592; collection</a>
+
+<canvas id="c"></canvas>
+<div id="hint">touch or click anywhere</div>
+
+<script>
+// ---- Audio ----
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+// Pentatonic scale: A, C#, E, G#, B (major pentatonic, all octaves from A2 to A6)
+const A2 = 110;
+const PENTA_RATIOS = [1, 1.2599, 1.4983, 1.7818, 2.0, 2.3784, 2.8284, 3.3636, 4.0, 4.4967, 5.3449, 6.3496, 7.5595, 8.9888, 10.0788];
+const PENTA_HZ = PENTA_RATIOS.map(r => A2 * r); // 15 notes
+
+function xToFreq(x) {
+  const idx = Math.round(x / window.innerWidth * (PENTA_HZ.length - 1));
+  return PENTA_HZ[Math.max(0, Math.min(PENTA_HZ.length - 1, idx))];
+}
+
+function yToVibrato(y) {
+  // Top of screen: more vibrato; bottom: stable
+  return (1 - y / window.innerHeight) * 6;
+}
+
+// Color from frequency
+function freqToColor(hz) {
+  const lo = PENTA_HZ[0];
+  const hi = PENTA_HZ[PENTA_HZ.length - 1];
+  const t = Math.log(hz / lo) / Math.log(hi / lo); // 0–1
+  if (t < 0.33) {
+    // Low: amber
+    return { r: 232, g: 150, b: 60 };
+  } else if (t < 0.66) {
+    // Mid: teal-blue
+    return { r: 0, g: 185, b: 190 };
+  } else {
+    // High: violet
+    return { r: 170, g: 110, b: 240 };
+  }
+}
+
+// Active note nodes
+const notes = new Map(); // pointerId → { osc, gain, lfo, lfoGain, x, y, hz, alive, age, releasing }
+
+function startNote(id, x, y) {
+  ensureAudio();
+  if (notes.has(id)) stopNote(id, true);
+
+  const hz = xToFreq(x);
+  const vib = yToVibrato(y);
+
+  const osc     = audioCtx.createOscillator();
+  const gain    = audioCtx.createGain();
+  const lfo     = audioCtx.createOscillator();
+  const lfoGain = audioCtx.createGain();
+
+  osc.type = 'sine';
+  osc.frequency.value = hz;
+
+  lfo.frequency.value = 5.5;
+  lfoGain.gain.value = vib;
+  lfo.connect(lfoGain);
+  lfoGain.connect(osc.frequency);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  gain.gain.setValueAtTime(0, audioCtx.currentTime);
+  gain.gain.linearRampToValueAtTime(0.22, audioCtx.currentTime + 0.06);
+
+  osc.start();
+  lfo.start();
+
+  notes.set(id, { osc, gain, lfo, lfoGain, x, y, hz, alive: true, age: 0, releasing: false });
+  hideHint();
+}
+
+function moveNote(id, x, y) {
+  const n = notes.get(id);
+  if (!n || n.releasing) return;
+  n.x = x;
+  n.y = y;
+  const hz = xToFreq(x);
+  const vib = yToVibrato(y);
+  n.hz = hz;
+  n.osc.frequency.exponentialRampToValueAtTime(hz, audioCtx.currentTime + 0.06);
+  n.lfoGain.gain.linearRampToValueAtTime(vib, audioCtx.currentTime + 0.06);
+}
+
+function stopNote(id, immediate) {
+  const n = notes.get(id);
+  if (!n) return;
+  n.releasing = true;
+  const dur = immediate ? 0.01 : 0.45;
+  n.gain.gain.cancelScheduledValues(audioCtx.currentTime);
+  n.gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + dur);
+  setTimeout(() => {
+    try { n.osc.stop(); n.lfo.stop(); } catch(e) {}
+    n.alive = false;
+    notes.delete(id);
+  }, (dur + 0.05) * 1000);
+}
+
+// ---- Canvas ----
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+
+function resize() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Ripples (visual only, for released notes that are fading)
+const ripples = [];
+
+function addRipple(x, y, hz) {
+  const c = freqToColor(hz);
+  ripples.push({ x, y, r: 0, maxR: 120, hz, color: c, alpha: 0.6 });
+}
+
+let lastT = 0;
+function loop(t) {
+  const dt = Math.min(t - lastT, 50);
+  lastT = t;
+
+  ctx.fillStyle = 'rgba(3, 5, 8, 0.18)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Active notes
+  for (const [id, n] of notes) {
+    if (!n.alive && n.releasing) continue;
+    n.age += dt;
+    const c = freqToColor(n.hz);
+    const pulseFactor = 1 + 0.08 * Math.sin(n.age * 0.006 * n.hz * 0.1);
+    const baseR = n.releasing ? 0 : 32;
+    const r = baseR * pulseFactor;
+
+    if (r > 0) {
+      const grad = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, r * 2.5);
+      const alpha = n.releasing ? 0 : 0.85;
+      grad.addColorStop(0,   `rgba(${c.r},${c.g},${c.b},${alpha})`);
+      grad.addColorStop(0.4, `rgba(${c.r},${c.g},${c.b},${alpha * 0.5})`);
+      grad.addColorStop(1,   `rgba(${c.r},${c.g},${c.b},0)`);
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r * 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Core dot
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${c.r},${c.g},${c.b},0.9)`;
+      ctx.fill();
+    }
+  }
+
+  // Ripples
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const rp = ripples[i];
+    rp.r += dt * 0.18;
+    rp.alpha -= dt * 0.0022;
+    if (rp.alpha <= 0 || rp.r >= rp.maxR) { ripples.splice(i, 1); continue; }
+    const c = rp.color;
+    ctx.beginPath();
+    ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(${c.r},${c.g},${c.b},${rp.alpha})`;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ---- Input ----
+// Touch
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) startNote(t.identifier, t.clientX, t.clientY);
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) moveNote(t.identifier, t.clientX, t.clientY);
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    const n = notes.get(t.identifier);
+    if (n) addRipple(n.x, n.y, n.hz);
+    stopNote(t.identifier);
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchcancel', e => {
+  for (const t of e.changedTouches) stopNote(t.identifier);
+});
+
+// Mouse
+let mouseId = null;
+canvas.addEventListener('mousedown', e => {
+  mouseId = 'mouse';
+  startNote(mouseId, e.clientX, e.clientY);
+});
+canvas.addEventListener('mousemove', e => {
+  if (mouseId) moveNote(mouseId, e.clientX, e.clientY);
+});
+canvas.addEventListener('mouseup', e => {
+  if (mouseId) {
+    const n = notes.get(mouseId);
+    if (n) addRipple(n.x, n.y, n.hz);
+    stopNote(mouseId);
+    mouseId = null;
+  }
+});
+window.addEventListener('mouseup', () => {
+  if (mouseId) { stopNote(mouseId); mouseId = null; }
+});
+
+// Hide hint after first use
+function hideHint() {
+  document.getElementById('hint').style.opacity = '0';
+}
+</script>
+</body>
+</html>

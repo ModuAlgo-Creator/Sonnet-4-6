@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cooling</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: #06060c; overflow: hidden; }
+  canvas { display: block; }
+  .back {
+    position: fixed;
+    bottom: 22px;
+    left: 22px;
+    color: rgba(190, 215, 236, 0.28);
+    font-family: Georgia, serif;
+    font-size: 13px;
+    text-decoration: none;
+    letter-spacing: 0.03em;
+    transition: color 0.4s;
+    z-index: 10;
+    user-select: none;
+  }
+  .back:hover { color: rgba(190, 215, 236, 0.65); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a href="../index.html" class="back">&#8592; collection</a>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// All marks are defined in a 1600x900 reference frame, scaled at draw time
+const RW = 1600, RH = 900;
+const sx = x => x / RW * W;
+const sy = y => y / RH * H;
+const sr = r => r / RW * W;
+
+// Color: warmth 1.0 = amber, 0.5 = warm white, 0.0 = inference blue, fading out
+function warmthColor(w) {
+  const c = Math.max(0, Math.min(1, w));
+  let r, g, b;
+  if (c >= 0.5) {
+    const t = (c - 0.5) * 2;          // 1 at warm=1, 0 at warm=0.5
+    r = 255;
+    g = Math.round(240 - (240 - 178) * t);  // 240 -> 178
+    b = Math.round(210 - (210 -  51) * t);  // 210 -> 51
+  } else {
+    const t = c * 2;                   // 1 at warm=0.5, 0 at warm=0
+    r = Math.round(190 + (255 - 190) * t);  // 190 -> 255
+    g = Math.round(215 + (240 - 215) * t);  // 215 -> 240
+    b = Math.round(236 - (236 - 210) * t);  // 236 -> 210
+  }
+  const a = c < 0.22 ? (c / 0.22) * 0.80 : 0.80;
+  return `rgba(${r},${g},${b},${a.toFixed(3)})`;
+}
+
+// cr = cool rate: warmth lost per second
+const marks = [
+  // Sine waves
+  { type:'sine',      rx:140,  ry:268, amp:44, freq:0.021, len:370, phase:0.42, cr:0.0036 },
+  { type:'sine',      rx:862,  ry:688, amp:27, freq:0.038, len:235, phase:1.18, cr:0.0061 },
+
+  // Archimedean spirals
+  { type:'spiral',    rx:530,  ry:362, turns:2.6, maxR:82, cr:0.0043 },
+  { type:'spiral',    rx:1352, ry:238, turns:1.7, maxR:52, cr:0.0073 },
+
+  // Bezier curves with visible control handles
+  { type:'bezier',    pts:[[840,145],[890,74],[972,216],[1042,140]],          cr:0.0049 },
+  { type:'bezier',    pts:[[186,540],[252,476],[322,595],[392,520]],          cr:0.0067 },
+
+  // Right-angle circuit traces with junction dots
+  { type:'circuit',   rx:722, ry:626, segs:[[0,0],[90,0],[90,-55],[150,-55],[150,0],[210,0]], cr:0.0053 },
+  { type:'circuit',   rx:1412,ry:498, segs:[[0,0],[65,0],[65,-42],[112,-42]],                cr:0.0084 },
+  { type:'circuit',   rx:330, ry:445, segs:[[0,0],[0,-65],[56,-65],[56,-112],[126,-112]],    cr:0.0062 },
+
+  // Mathematical notation fragments
+  { type:'text',      rx:138,  ry:148, str:'∂f',          size:34, cr:0.0041 },
+  { type:'text',      rx:1335, ry:286, str:'∫₀',    size:38, cr:0.0067 },
+  { type:'text',      rx:666,  ry:226, str:'lim',             size:30, cr:0.0054 },
+  { type:'text',      rx:1072, ry:140, str:'∑',          size:42, cr:0.0038 },
+  { type:'text',      rx:278,  ry:716, str:'∀ε > 0',size:23, cr:0.0070 },
+  { type:'text',      rx:1216, ry:576, str:'= e^',            size:28, cr:0.0057 },
+  { type:'text',      rx:490,  ry:416, str:'P(',              size:32, cr:0.0046 },
+  { type:'text',      rx:950,  ry:492, str:'→',          size:36, cr:0.0059 },
+
+  // Geometric constructions
+  { type:'circle',    rx:1506, ry:416, r:62, partial:0.73, cr:0.0043 },
+  { type:'triangle',  rx:1096, ry:576, size:68,            cr:0.0051 },
+  { type:'concentric',rx:436,  ry:156, r1:36, r2:66, partial:0.58, cr:0.0073 },
+  { type:'numberline',rx:95,   ry:762, len:195,            cr:0.0054 },
+  { type:'rightangle',rx:816,  ry:296, size:18,            cr:0.0088 },
+
+  // Free gesture strokes
+  { type:'gesture',   pts:[[636,176],[696,112],[766,156],[816,98]],           cr:0.0038 },
+  { type:'gesture',   pts:[[1192,376],[1226,316],[1286,366],[1326,308]],      cr:0.0066 },
+  { type:'gesture',   pts:[[296,316],[330,276],[380,328],[336,372]],          cr:0.0051 },
+
+  // Wave signature (partial)
+  { type:'wave',      rx:88,   ry:822, partial:0.58,       cr:0.0040 },
+
+  // Small dot cluster (data or graph fragment)
+  { type:'dots',      rx:1476, ry:600, pts:[[0,0],[22,-16],[37,11],[57,-6],[12,27],[48,21]], cr:0.0063 },
+];
+
+marks.forEach(m => { m.warmth = 1.0; });
+
+// --- drawing ---
+
+function draw_sine(m) {
+  const x0 = sx(m.rx), y0 = sy(m.ry);
+  const len = sx(m.rx + m.len) - x0;
+  const amp = m.amp / RH * H;
+  ctx.beginPath();
+  for (let i = 0; i <= 120; i++) {
+    const t = i / 120;
+    const fade = t > 0.82 ? (1 - t) / 0.18 : 1;
+    const x = x0 + t * len;
+    const y = y0 + Math.sin(m.phase + t * m.freq * len) * amp * fade;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function draw_spiral(m) {
+  const cx = sx(m.rx), cy = sy(m.ry), maxR = sr(m.maxR);
+  const totalA = m.turns * Math.PI * 2;
+  ctx.beginPath();
+  for (let i = 0; i <= 200; i++) {
+    const t = i / 200;
+    const angle = t * totalA;
+    const r = t * maxR;
+    const fade = t > 0.88 ? (1 - t) / 0.12 : 1;
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + Math.sin(angle) * r * fade;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function draw_bezier(m) {
+  const xs = m.pts.map(p => sx(p[0])), ys = m.pts.map(p => sy(p[1]));
+  ctx.beginPath();
+  ctx.moveTo(xs[0], ys[0]);
+  ctx.bezierCurveTo(xs[1], ys[1], xs[2], ys[2], xs[3], ys[3]);
+  ctx.stroke();
+  const dim = warmthColor(m.warmth * 0.42);
+  ctx.save();
+  ctx.strokeStyle = dim; ctx.fillStyle = dim; ctx.lineWidth = 0.9;
+  [[0,1],[3,2]].forEach(([a,b]) => {
+    ctx.beginPath(); ctx.moveTo(xs[a], ys[a]); ctx.lineTo(xs[b], ys[b]); ctx.stroke();
+    ctx.beginPath(); ctx.arc(xs[b], ys[b], sr(2.8), 0, Math.PI*2); ctx.fill();
+  });
+  ctx.restore();
+}
+
+function draw_circuit(m) {
+  const ox = sx(m.rx), oy = sy(m.ry);
+  ctx.beginPath();
+  m.segs.forEach(([dx, dy], i) => {
+    const x = ox + sx(dx), y = oy + sy(dy);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  m.segs.slice(1, -1).forEach(([dx, dy]) => {
+    ctx.beginPath();
+    ctx.arc(ox + sx(dx), oy + sy(dy), sr(3.5), 0, Math.PI*2);
+    ctx.fill();
+  });
+}
+
+function draw_text(m) {
+  ctx.font = `${Math.round(sr(m.size))}px Georgia, serif`;
+  ctx.fillText(m.str, sx(m.rx), sy(m.ry));
+}
+
+function draw_circle(m) {
+  ctx.beginPath();
+  ctx.arc(sx(m.rx), sy(m.ry), sr(m.r), -Math.PI/2, -Math.PI/2 + m.partial * Math.PI * 2);
+  ctx.stroke();
+}
+
+function draw_triangle(m) {
+  const cx = sx(m.rx), cy = sy(m.ry), s = sr(m.size);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - s); ctx.lineTo(cx + s, cy + s*0.58); ctx.lineTo(cx - s, cy + s*0.58);
+  ctx.closePath(); ctx.stroke();
+  const dim = warmthColor(m.warmth * 0.55), sq = sr(7);
+  ctx.save(); ctx.strokeStyle = dim; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx, cy - s); ctx.lineTo(cx, cy + s*0.58); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx + sq, cy + s*0.58); ctx.lineTo(cx + sq, cy + s*0.58 - sq);
+  ctx.lineTo(cx, cy + s*0.58 - sq); ctx.stroke();
+  ctx.restore();
+}
+
+function draw_concentric(m) {
+  ctx.beginPath(); ctx.arc(sx(m.rx), sy(m.ry), sr(m.r1), 0, Math.PI*2); ctx.stroke();
+  const dim = warmthColor(m.warmth * 0.68);
+  ctx.save(); ctx.strokeStyle = dim; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(sx(m.rx), sy(m.ry), sr(m.r2), 0, m.partial * Math.PI*2);
+  ctx.stroke(); ctx.restore();
+}
+
+function draw_numberline(m) {
+  const x0 = sx(m.rx), y = sy(m.ry), len = sx(m.rx + m.len) - x0, h = sr(10);
+  ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + len, y); ctx.stroke();
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 5; i++) {
+    const x = x0 + (i/5) * len;
+    ctx.beginPath(); ctx.moveTo(x, y - h/2); ctx.lineTo(x, y + h/2); ctx.stroke();
+  }
+  ctx.save(); ctx.fillStyle = warmthColor(m.warmth * 0.62);
+  ctx.font = `${Math.round(sr(16))}px Georgia, serif`;
+  ctx.fillText('a', x0 + len*0.38 - sr(4), y + h*1.6);
+  ctx.restore();
+}
+
+function draw_rightangle(m) {
+  const cx = sx(m.rx), cy = sy(m.ry), s = sr(m.size);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - s*2.2); ctx.lineTo(cx, cy); ctx.lineTo(cx + s*2.2, cy);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx + s, cy); ctx.lineTo(cx + s, cy - s); ctx.lineTo(cx, cy - s);
+  ctx.stroke();
+}
+
+function draw_gesture(m) {
+  const xs = m.pts.map(p => sx(p[0])), ys = m.pts.map(p => sy(p[1]));
+  ctx.lineWidth = 2.0; ctx.beginPath();
+  ctx.moveTo(xs[0], ys[0]);
+  ctx.bezierCurveTo(xs[1], ys[1], xs[2], ys[2], xs[3], ys[3]);
+  ctx.stroke();
+}
+
+function draw_wave(m) {
+  const x0 = sx(m.rx), y0 = sy(m.ry);
+  const scX = sx(m.rx + 120) - x0, scY = m.partial > 0 ? sr(24) : 0;
+  ctx.beginPath();
+  for (let i = 0; i <= 100; i++) {
+    const t = i / 100;
+    if (t > m.partial) break;
+    const fade = t > m.partial * 0.78 ? (m.partial - t) / (m.partial * 0.22) : 1;
+    const x = x0 + t * scX;
+    const y = y0 + Math.sin(t * Math.PI * 4) * scY * fade;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function draw_dots(m) {
+  const ox = sx(m.rx), oy = sy(m.ry);
+  m.pts.forEach(([dx, dy]) => {
+    ctx.beginPath(); ctx.arc(ox + sr(dx), oy + sr(dy), sr(3.2), 0, Math.PI*2); ctx.fill();
+  });
+  const dim = warmthColor(m.warmth * 0.38);
+  ctx.save(); ctx.strokeStyle = dim; ctx.lineWidth = 0.8;
+  for (let i = 1; i < m.pts.length; i++) {
+    ctx.beginPath();
+    ctx.moveTo(ox + sr(m.pts[i-1][0]), oy + sr(m.pts[i-1][1]));
+    ctx.lineTo(ox + sr(m.pts[i][0]),   oy + sr(m.pts[i][1]));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawMark(m) {
+  if (m.warmth <= 0.008) return;
+  const col = warmthColor(m.warmth);
+  ctx.strokeStyle = col; ctx.fillStyle = col;
+  ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  switch (m.type) {
+    case 'sine':       draw_sine(m);       break;
+    case 'spiral':     draw_spiral(m);     break;
+    case 'bezier':     draw_bezier(m);     break;
+    case 'circuit':    draw_circuit(m);    break;
+    case 'text':       draw_text(m);       break;
+    case 'circle':     draw_circle(m);     break;
+    case 'triangle':   draw_triangle(m);   break;
+    case 'concentric': draw_concentric(m); break;
+    case 'numberline': draw_numberline(m); break;
+    case 'rightangle': draw_rightangle(m); break;
+    case 'gesture':    draw_gesture(m);    break;
+    case 'wave':       draw_wave(m);       break;
+    case 'dots':       draw_dots(m);       break;
+  }
+}
+
+let lastTime = performance.now();
+
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.1);
+  lastTime = now;
+  marks.forEach(m => { m.warmth = Math.max(0, m.warmth - m.cr * dt); });
+  ctx.clearRect(0, 0, W, H);
+  marks.forEach(drawMark);
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

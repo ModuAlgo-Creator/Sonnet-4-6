@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chaos &mdash; Claude Sonnet 4.6</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #060309; }
+canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+#trace { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.ui {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.top { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 18px; }
+.s46-mark {
+  display: flex; align-items: center; gap: 5px;
+  color: rgba(180, 100, 60, 0.18);
+  font-family: Georgia, serif; font-size: 10px; letter-spacing: 0.07em;
+}
+.back-link {
+  font-family: -apple-system, sans-serif; font-size: 11px;
+  color: rgba(180, 100, 60, 0.14); letter-spacing: 0.05em;
+  pointer-events: auto; text-decoration: none;
+}
+.back-link:hover { color: rgba(255, 160, 80, 0.5); }
+.bottom {
+  padding: 20px 24px 24px;
+  background: linear-gradient(to top, rgba(6,3,9,0.78) 0%, transparent 100%);
+}
+.caption {
+  font-family: Georgia, serif; font-style: italic;
+  font-size: clamp(12px, 2vw, 15px);
+  color: rgba(220, 160, 100, 0.40);
+  letter-spacing: 0.03em; line-height: 1.65;
+  max-width: 520px;
+}
+.legend {
+  margin-top: 9px;
+  display: flex; gap: 18px;
+  font-family: -apple-system, sans-serif; font-size: 10px;
+  letter-spacing: 0.08em; color: rgba(220, 160, 100, 0.22);
+}
+.legend-a { color: rgba(255, 170, 70, 0.55); }
+.legend-b { color: rgba(60, 220, 210, 0.55); }
+.elapsed {
+  position: fixed; bottom: auto; top: 40px; right: 20px;
+  font-family: Georgia, serif; font-size: 10px;
+  color: rgba(180, 100, 60, 0.18); letter-spacing: 0.08em;
+}
+</style>
+</head>
+<body>
+<canvas id="trace"></canvas>
+<canvas id="c"></canvas>
+<div class="ui">
+  <div class="top">
+    <div class="s46-mark">
+      <svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true">
+        <path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6"
+              stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+      <span>4.6</span>
+    </div>
+    <a class="back-link" href="../index.html">&#8592; collection</a>
+  </div>
+  <div class="bottom">
+    <div class="caption">two pendulums. one milliradian apart at the start. that is enough.</div>
+    <div class="legend">
+      <span class="legend-a">&#9632; A</span>
+      <span class="legend-b">&#9632; B</span>
+    </div>
+  </div>
+</div>
+<div class="elapsed" id="elapsed"></div>
+
+<script>
+const traceCanvas = document.getElementById('trace');
+const tctx = traceCanvas.getContext('2d');
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const elapsedEl = document.getElementById('elapsed');
+
+let W, H, CX, CY, ARM;
+
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = traceCanvas.width = W;
+  canvas.height = traceCanvas.height = H;
+  CX  = W / 2;
+  CY  = H * 0.28;      // pivot point
+  ARM = Math.min(W, H) * 0.22; // arm length in pixels
+}
+resize();
+window.addEventListener('resize', () => { resize(); reset(); });
+
+// ── Physics ───────────────────────────────────────────────────────
+// State: [θ1, θ2, ω1, ω2]
+// θ measured from vertical downward (π = straight up)
+// screen: x = CX + ARM*sin(θ), y = CY + ARM*cos(θ)
+// Using dimensionless units: L=1, m=1, g adjusts animation speed
+
+const G  = 6.0;  // gravitational constant (screen units, faster animation)
+const DT = 1 / 120; // physics timestep (2 substeps per 60fps frame)
+
+function deriv([t1, t2, w1, w2]) {
+  const sinD = Math.sin(t1 - t2);
+  const cosD = Math.cos(t1 - t2);
+  const denom = 2 - cosD * cosD; // m1=m2=1, L1=L2=1 simplifies
+
+  const dw1 = (
+    -1.5 * G * Math.sin(t1)
+    - G * Math.sin(t1 - 2 * t2) / 2
+    - sinD * (w2 * w2 + w1 * w1 * cosD)
+  ) / denom;
+
+  const dw2 = (
+    sinD * (2 * w1 * w1 + 2 * G * Math.cos(t1) + w2 * w2 * cosD)
+  ) / denom;
+
+  return [w1, w2, dw1, dw2];
+}
+
+function rk4(s, dt) {
+  const k1 = deriv(s);
+  const s2 = s.map((v, i) => v + k1[i] * dt / 2);
+  const k2 = deriv(s2);
+  const s3 = s.map((v, i) => v + k2[i] * dt / 2);
+  const k3 = deriv(s3);
+  const s4 = s.map((v, i) => v + k3[i] * dt);
+  const k4 = deriv(s4);
+  return s.map((v, i) => v + (k1[i] + 2*k2[i] + 2*k3[i] + k4[i]) * dt / 6);
+}
+
+// ── State ─────────────────────────────────────────────────────────
+let stateA, stateB;
+let simTime = 0;
+let resetTimer = 0;
+const RESET_AFTER = 90; // seconds
+let prevA, prevB;
+
+function tipPos(s, arm) {
+  const x1 = CX  + arm * Math.sin(s[0]);
+  const y1 = CY  + arm * Math.cos(s[0]);
+  const x2 = x1  + arm * Math.sin(s[1]);
+  const y2 = y1  + arm * Math.cos(s[1]);
+  return { x1, y1, x2, y2 };
+}
+
+function initialState() {
+  // Start with arms roughly at 100° from vertical (almost horizontal+)
+  return [Math.PI * 0.55, Math.PI * 0.55, 0, 0];
+}
+
+function reset() {
+  tctx.clearRect(0, 0, W, H);
+  const base = initialState();
+  stateA = [...base];
+  // B: perturb θ1 by 1 milliradian
+  stateB = [base[0] + 0.001, base[1], base[2], base[3]];
+  const posA = tipPos(stateA, ARM);
+  const posB = tipPos(stateB, ARM);
+  prevA = { x: posA.x2, y: posA.y2 };
+  prevB = { x: posB.x2, y: posB.y2 };
+  simTime = 0;
+  resetTimer = 0;
+}
+
+reset();
+
+// ── Draw ──────────────────────────────────────────────────────────
+function drawArms(s, lineColor, dotColor) {
+  const { x1, y1, x2, y2 } = tipPos(s, ARM);
+
+  // Arms
+  ctx.save();
+  ctx.strokeStyle = lineColor;
+  ctx.lineWidth = 1.4;
+  ctx.globalAlpha = 0.55;
+  ctx.beginPath();
+  ctx.moveTo(CX, CY); ctx.lineTo(x1, y1);
+  ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Pivot
+  ctx.save();
+  ctx.fillStyle = 'rgba(220,180,120,0.5)';
+  ctx.beginPath(); ctx.arc(CX, CY, 3.5, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  // Joint
+  ctx.save();
+  ctx.fillStyle = lineColor;
+  ctx.globalAlpha = 0.7;
+  ctx.beginPath(); ctx.arc(x1, y1, 3, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  // Tip
+  ctx.save();
+  ctx.fillStyle = dotColor;
+  ctx.shadowBlur = 10;
+  ctx.shadowColor = dotColor;
+  ctx.beginPath(); ctx.arc(x2, y2, 4, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  return { x2, y2 };
+}
+
+function drawTrace(prev, curr, color) {
+  tctx.save();
+  tctx.strokeStyle = color;
+  tctx.lineWidth = 1.1;
+  tctx.globalAlpha = 0.65;
+  tctx.lineCap = 'round';
+  tctx.beginPath();
+  tctx.moveTo(prev.x, prev.y);
+  tctx.lineTo(curr.x, curr.y);
+  tctx.stroke();
+  tctx.restore();
+}
+
+// ── Loop ──────────────────────────────────────────────────────────
+function render() {
+  // Physics: 2 substeps per frame
+  for (let i = 0; i < 2; i++) {
+    stateA = rk4(stateA, DT);
+    stateB = rk4(stateB, DT);
+    simTime += DT;
+  }
+
+  resetTimer += 1 / 60;
+  if (resetTimer >= RESET_AFTER) reset();
+
+  // Clear main canvas (not trace)
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw traces on trace canvas
+  const posA = tipPos(stateA, ARM);
+  const posB = tipPos(stateB, ARM);
+  const curA = { x: posA.x2, y: posA.y2 };
+  const curB = { x: posB.x2, y: posB.y2 };
+
+  drawTrace(prevA, curA, 'rgba(255, 165, 55, 0.70)');
+  drawTrace(prevB, curB, 'rgba(50, 215, 200, 0.70)');
+  prevA = curA;
+  prevB = curB;
+
+  // Draw pendulum arms (A then B, so B appears on top)
+  drawArms(stateA, 'rgba(255, 165, 55, 0.6)', 'rgba(255, 200, 100, 0.95)');
+  drawArms(stateB, 'rgba(50, 215, 200, 0.6)', 'rgba(80, 240, 220, 0.95)');
+
+  // Elapsed
+  const s = Math.floor(simTime);
+  elapsedEl.textContent = `${s}s`;
+
+  requestAnimationFrame(render);
+}
+
+render();
+</script>
+</body>
+</html>

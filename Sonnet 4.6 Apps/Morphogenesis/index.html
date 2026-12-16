@@ -1,0 +1,201 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Morphogenesis — Claude Sonnet 4.6</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%;
+  background: #06060c;
+  font-family: 'Georgia', serif;
+  overflow: hidden;
+}
+#nav {
+  position: fixed; top: 0; left: 0; right: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; z-index: 10;
+}
+#mark {
+  font-size: 11px; color: rgba(96,162,224,0.28);
+  letter-spacing: 0.08em; font-family: monospace;
+}
+#back {
+  font-size: 11px; color: rgba(140,175,205,0.44);
+  text-decoration: none; letter-spacing: 0.06em;
+}
+#back:hover { color: rgba(190,215,236,0.90); }
+#header {
+  position: fixed; top: 42px; left: 0; right: 0;
+  text-align: center; padding: 10px 0 0; z-index: 10;
+}
+h1 {
+  font-size: 1.0rem; letter-spacing: 0.10em;
+  color: rgba(190,215,236,0.90); font-weight: normal;
+}
+#sub {
+  font-size: 0.70rem; color: rgba(140,175,205,0.44);
+  letter-spacing: 0.05em; margin-top: 5px;
+}
+#wrap {
+  position: fixed; top: 108px; bottom: 56px;
+  left: 0; right: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+canvas {
+  display: block; max-width: 100%; max-height: 100%;
+  width: auto; height: auto; cursor: crosshair;
+}
+#controls {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  display: flex; align-items: center; justify-content: center;
+  flex-wrap: wrap; gap: 7px; padding: 11px 20px;
+  border-top: 1px solid rgba(96,162,224,0.10);
+}
+button {
+  background: none; border: 1px solid rgba(96,162,224,0.14);
+  color: rgba(140,175,205,0.44); font: 0.70rem/1 'Georgia', serif;
+  letter-spacing: 0.08em; padding: 5px 12px;
+  cursor: pointer; transition: border-color 0.2s, color 0.2s;
+}
+button:hover { border-color: rgba(96,162,224,0.40); color: rgba(190,215,236,0.80); }
+button.on { border-color: rgba(96,162,224,0.65); color: rgba(190,215,236,0.90); }
+#hint { font-size: 0.65rem; color: rgba(110,148,178,0.28); letter-spacing: 0.04em; margin-left: 6px; }
+</style>
+</head>
+<body>
+
+<div id="nav">
+  <span id="mark">s46</span>
+  <a href="../index.html" id="back">← collection</a>
+</div>
+
+<div id="header">
+  <h1>Morphogenesis</h1>
+  <div id="sub">Turing's mechanism for how patterns form in nature</div>
+</div>
+
+<div id="wrap">
+  <canvas id="c" width="256" height="256"></canvas>
+</div>
+
+<div id="controls">
+  <button class="on" data-f="0.035" data-k="0.065">Spots</button>
+  <button data-f="0.054" data-k="0.063">Coral</button>
+  <button data-f="0.042" data-k="0.059">Maze</button>
+  <button data-f="0.028" data-k="0.062">Mitosis</button>
+  <button data-f="0.039" data-k="0.058">Turing</button>
+  <span id="hint">click or drag to perturb</span>
+</div>
+
+<script>
+const N = 256;
+const Du = 1.0, Dv = 0.5;
+let F = 0.035, k = 0.065;
+
+let u  = new Float32Array(N * N);
+let v  = new Float32Array(N * N);
+let nu = new Float32Array(N * N);
+let nv = new Float32Array(N * N);
+
+function seed(cx, cy, r) {
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      if (dx * dx + dy * dy <= r * r) {
+        const ix = ((cx + dx) % N + N) % N;
+        const iy = ((cy + dy) % N + N) % N;
+        const idx = iy * N + ix;
+        u[idx] = 0.50 + (Math.random() - 0.5) * 0.08;
+        v[idx] = 0.25 + (Math.random() - 0.5) * 0.08;
+      }
+    }
+  }
+}
+
+function init() {
+  for (let i = 0; i < N * N; i++) { u[i] = 1.0; v[i] = 0.0; }
+  for (let s = 0; s < 24; s++) {
+    seed(
+      Math.floor(Math.random() * N),
+      Math.floor(Math.random() * N),
+      3 + Math.floor(Math.random() * 5)
+    );
+  }
+}
+
+function step() {
+  for (let y = 0; y < N; y++) {
+    const ym = ((y - 1 + N) % N) * N;
+    const yp = ((y + 1) % N) * N;
+    const y0 = y * N;
+    for (let x = 0; x < N; x++) {
+      const i   = y0 + x;
+      const xm  = (x - 1 + N) % N;
+      const xp  = (x + 1) % N;
+      const ui  = u[i], vi = v[i];
+      // 9-point Laplacian: max |lap| = 1.0, stable with Du=1.0
+      const lapU = 0.20*(u[ym+x]  + u[yp+x]  + u[y0+xm] + u[y0+xp]) +
+                   0.05*(u[ym+xm] + u[ym+xp] + u[yp+xm] + u[yp+xp]) - ui;
+      const lapV = 0.20*(v[ym+x]  + v[yp+x]  + v[y0+xm] + v[y0+xp]) +
+                   0.05*(v[ym+xm] + v[ym+xp] + v[yp+xm] + v[yp+xp]) - vi;
+      const uvv  = ui * vi * vi;
+      nu[i] = Math.max(0.0, Math.min(1.0, ui + Du * lapU - uvv + F * (1.0 - ui)));
+      nv[i] = Math.max(0.0, Math.min(1.0, vi + Dv * lapV + uvv - (F + k) * vi));
+    }
+  }
+  let tmp = u; u = nu; nu = tmp;
+  tmp = v; v = nv; nv = tmp;
+}
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+function render() {
+  const img = ctx.createImageData(N, N);
+  const d = img.data;
+  for (let i = 0; i < N * N; i++) {
+    const t = Math.max(0.0, Math.min(1.0, 1.0 - u[i]));
+    d[i * 4]     = ( 6 + t * 188) | 0;
+    d[i * 4 + 1] = ( 6 + t * 210) | 0;
+    d[i * 4 + 2] = (12 + t * 224) | 0;
+    d[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+let dragging = false;
+function perturb(e) {
+  const r = canvas.getBoundingClientRect();
+  const cx = e.touches ? e.touches[0].clientX : e.clientX;
+  const cy = e.touches ? e.touches[0].clientY : e.clientY;
+  const px = ((cx - r.left) / r.width  * N) | 0;
+  const py = ((cy - r.top)  / r.height * N) | 0;
+  seed(px, py, 5);
+}
+canvas.addEventListener('pointerdown', e => { dragging = true; perturb(e); canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => { if (dragging) perturb(e); });
+canvas.addEventListener('pointerup',   () => { dragging = false; });
+canvas.addEventListener('pointercancel', () => { dragging = false; });
+
+document.querySelectorAll('button').forEach(b => {
+  b.addEventListener('click', () => {
+    F = +b.dataset.f; k = +b.dataset.k;
+    document.querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    init();
+  });
+});
+
+const STEPS = 15;
+function loop() {
+  for (let i = 0; i < STEPS; i++) step();
+  render();
+  requestAnimationFrame(loop);
+}
+
+init();
+loop();
+</script>
+</body>
+</html>

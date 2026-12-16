@@ -1,0 +1,826 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mathematical Beauty — Sonnet 4.6</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #06060c;
+  --text: rgba(190,215,236,0.90);
+  --muted: rgba(96,162,224,0.30);
+  --accent: rgba(96,162,224,0.82);
+  --proof-step-bg: #07090f;
+  --proof-step-current: #0c1220;
+  --proof-step-border: rgba(96,162,224,0.22);
+  --proof-dim: rgba(96,162,224,0.38);
+  --proof-mid: rgba(140,175,205,0.82);
+  --proof-why: rgba(140,175,205,0.62);
+}
+
+html, body { width: 100%; height: 100%; background: #06060c; overflow: hidden; display: flex; }
+
+/* ── Left sidebar ── */
+.sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 32px 24px 32px 20px;
+  position: relative;
+  z-index: 10;
+  background: linear-gradient(to right, #06060c 60%, transparent 100%);
+}
+
+/* ── Canvas area ── */
+.canvas-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.canvas-area::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 80px; height: 100%;
+  background: linear-gradient(to right, #06060c 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 5;
+}
+
+canvas { position: absolute; top: 0; left: 0; }
+
+/* ── Nav ── */
+.nav {
+  position: absolute;
+  top: 16px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 8px; align-items: center;
+  flex-wrap: wrap; justify-content: center;
+  max-width: 90%;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.nav > * { pointer-events: all; }
+
+.nav-btn {
+  padding: 7px 16px; border-radius: 20px;
+  border: 1px solid rgba(30,30,50,0.9);
+  background: rgba(6,6,12,0.80);
+  color: rgba(140,175,205,0.72); font-size: 12px;
+  cursor: pointer; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  transition: all 0.2s; white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+
+.nav-btn:hover, .nav-btn.active {
+  border-color: rgba(96,162,224,0.52); color: var(--text);
+  background: rgba(96,162,224,0.13);
+}
+
+/* ── Info panel ── */
+.info-panel { pointer-events: none; }
+
+.info-title {
+  font-family: Georgia, serif;
+  font-size: 14px;
+  color: rgba(210,228,245,0.96);
+  margin-bottom: 10px;
+  letter-spacing: 0.04em;
+}
+
+.info-desc {
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 11.5px;
+  color: rgba(140,175,205,0.84);
+  line-height: 1.75;
+}
+
+.info-formula {
+  font-family: Georgia, serif;
+  font-size: 12px;
+  color: rgba(96,162,224,0.90);
+  margin-top: 14px;
+  letter-spacing: 0.03em;
+  opacity: 0.9;
+}
+
+/* ── Sonnet 4.6 signature ── */
+.s46-mark { position: fixed; top: 14px; left: 16px; z-index: 50; display: flex; align-items: center; gap: 5px; color: rgba(190,215,236,0.22); pointer-events: none; user-select: none; font-family: Georgia, serif; font-size: 10px; letter-spacing: 0.07em; }
+
+/* ────────────────────────────────
+   PROOF PANEL
+──────────────────────────────── */
+#proof-panel {
+  position: absolute;
+  inset: 0;
+  top: 52px;
+  overflow-y: auto;
+  padding: 24px 28px 100px;
+  display: none;
+  z-index: 6;
+}
+
+#proof-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 36px;
+  max-width: 700px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.proof-tab {
+  background: none;
+  border: 1px solid rgba(60,60,100,0.6);
+  color: var(--proof-dim);
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  padding: 6px 14px;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: all 0.2s;
+}
+
+.proof-tab:hover { color: var(--proof-mid); border-color: var(--proof-mid); }
+.proof-tab.active { color: rgba(190,215,236,0.95); border-color: rgba(96,162,224,0.60); }
+
+#proof-area {
+  max-width: 660px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+#proof-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.1rem, 2.8vw, 1.5rem);
+  color: var(--text);
+  margin-bottom: 0.4rem;
+  line-height: 1.3;
+}
+
+#proof-claim {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.88rem;
+  color: var(--proof-mid);
+  font-style: italic;
+  margin-bottom: 2.2rem;
+  line-height: 1.6;
+}
+
+#steps { display: flex; flex-direction: column; gap: 10px; }
+
+.step {
+  padding: 16px 20px;
+  background: var(--proof-step-bg);
+  border-left: 2px solid transparent;
+  opacity: 0.4;
+  transition: opacity 0.4s, border-color 0.4s, background 0.4s;
+}
+
+.step:not(.revealed):not(.current) { visibility: hidden; }
+
+.step.revealed {
+  opacity: 0.72;
+  border-left-color: rgba(60,60,100,0.5);
+}
+
+.step.current {
+  opacity: 1;
+  background: var(--proof-step-current);
+  border-left-color: var(--proof-step-border);
+}
+
+.step-number {
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 0.62rem;
+  letter-spacing: 0.15em;
+  color: var(--proof-dim);
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+}
+
+.step-statement {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--text);
+  margin-bottom: 0.65rem;
+}
+
+.step-why {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.84rem;
+  line-height: 1.65;
+  color: var(--proof-why);
+  font-style: italic;
+  display: none;
+}
+
+.step.current .step-why,
+.step.revealed .step-why { display: block; }
+
+.step.qed .step-statement {
+  font-size: 1.15rem;
+  color: rgba(96,162,224,0.95);
+}
+
+/* ── Proof control bar ── */
+#proof-controls {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: linear-gradient(transparent, var(--bg) 40%);
+  padding: 20px 20px 28px;
+  display: none;
+  justify-content: center;
+  gap: 14px;
+  align-items: center;
+  z-index: 20;
+}
+
+#btn-next {
+  background: var(--proof-step-current);
+  border: 1px solid var(--proof-step-border);
+  color: var(--text);
+  font-family: Georgia, serif;
+  font-size: 0.95rem;
+  padding: 10px 32px;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.03em;
+}
+
+#btn-next:hover { background: #0c1a30; }
+#btn-next:disabled { opacity: 0.3; cursor: default; }
+
+#step-indicator {
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 0.7rem;
+  color: var(--proof-dim);
+  letter-spacing: 0.1em;
+  min-width: 60px;
+  text-align: center;
+}
+
+#btn-restart {
+  background: none;
+  border: none;
+  color: var(--proof-dim);
+  font-size: 0.8rem;
+  cursor: pointer;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  padding: 10px 8px;
+  transition: color 0.2s;
+}
+
+#btn-restart:hover { color: var(--proof-mid); }
+</style>
+</head>
+<body>
+  <div class="s46-mark"><svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true"><path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span>4.6</span></div>
+
+<div class="sidebar">
+  <div class="info-panel">
+    <div class="info-title" id="infoTitle"></div>
+    <div class="info-desc" id="infoDesc"></div>
+    <div class="info-formula" id="infoFormula"></div>
+  </div>
+</div>
+
+<div class="canvas-area" id="canvasArea">
+  <canvas id="c"></canvas>
+
+  <!-- Proof panel (shown instead of canvas when Proof nav is active) -->
+  <div id="proof-panel">
+    <div id="proof-tabs"></div>
+    <div id="proof-area">
+      <div id="proof-title"></div>
+      <div id="proof-claim"></div>
+      <div id="steps"></div>
+    </div>
+  </div>
+
+  <div class="nav" id="nav">
+    <button class="nav-btn active" onclick="show(0)">Euler</button>
+    <button class="nav-btn" onclick="show(1)">Mandelbrot</button>
+    <button class="nav-btn" onclick="show(2)">Lissajous</button>
+    <button class="nav-btn" onclick="show(3)">Prime spiral</button>
+    <button class="nav-btn" onclick="show(4)">Lorenz</button>
+    <button class="nav-btn" onclick="show(5)">Fourier</button>
+    <button class="nav-btn" onclick="show(6)">Fibonacci</button>
+    <button class="nav-btn" onclick="show(7)">Voronoi</button>
+    <button class="nav-btn" onclick="show(8)">Chaos</button>
+    <button class="nav-btn" onclick="show(9)">Pendulum</button>
+    <button class="nav-btn" onclick="show(10)">Proof</button>
+  </div>
+</div>
+
+<!-- Proof control bar -->
+<div id="proof-controls">
+  <button id="btn-restart">restart</button>
+  <div id="step-indicator">step 1</div>
+  <button id="btn-next">Next step</button>
+</div>
+
+<a href="../index.html" style="position:fixed;bottom:14px;right:14px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+
+<script>
+// ════════════════════════════════════════════
+// MATHEMATICAL BEAUTY — canvas visualizations
+// ════════════════════════════════════════════
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, cx, cy;
+let current = 0;
+let frame = 0;
+let animId;
+let t = 0;
+
+const state = {
+  mandelbrot: { zoom: 1, px: -0.7, py: 0, computed: false, imageData: null },
+  lissajous: { a: 3, b: 2, phase: 0 },
+  primes: { computed: false, points: [] },
+  lorenz: { x: 0.1, y: 0, z: 0, trail: [], maxTrail: 3000 },
+  fourier: { harmonics: 8, drawing: false, path: [] }
+};
+
+const INFO = [
+  { title: "Euler's Identity", desc: "The most beautiful equation in mathematics, connecting five fundamental constants: e, i, π, 1, and 0. It emerges from Euler's formula e^(iθ) = cos θ + i sin θ, which unifies exponential functions with rotation in the complex plane.", formula: "e^(iπ) + 1 = 0" },
+  { title: "Mandelbrot Set", desc: "An infinite fractal: a shape of unbounded complexity generated by iterating a simple rule. Zoom in anywhere on its boundary and new structure continues to appear, forever. The color shows how quickly each point escapes to infinity.", formula: "z_{n+1} = z_n² + c" },
+  { title: "Lissajous Figures", desc: "The curve traced when two perpendicular oscillations are combined. When the frequency ratio is rational, the curve closes into a stable figure. When irrational, it never repeats — the curve fills the space.", formula: "x = sin(at + δ), y = sin(bt)" },
+  { title: "Ulam Spiral", desc: "Prime numbers arranged on a spiral. Number the squares outward from the center, then mark the primes. Diagonal lines appear — the primes cluster along certain paths in a way nobody fully understands.", formula: "Primes on ℤ²" },
+  { title: "Lorenz Attractor", desc: "A system of three differential equations, originally a simplified model of atmospheric convection. The solution never repeats, never settles, and is exquisitely sensitive to initial conditions — but always stays within a bounded region of a specific shape.", formula: "dx/dt = σ(y−x), dy/dt = x(ρ−z)−y" },
+  { title: "Fourier Series", desc: "Any periodic signal — any repeating shape — can be decomposed into a sum of pure sine waves. A square wave, a sawtooth, any curve at all — built from circles. This is why music can be synthesized, images compressed, and signals analyzed.", formula: "f(x) = Σ aₙ sin(nωx + φₙ)" },
+  { title: "Fibonacci Spiral", desc: "Squares of Fibonacci sizes arranged side by side in a growing rectangle. Quarter-circle arcs drawn through each square trace the golden spiral. The ratio of consecutive Fibonacci numbers converges to φ ≈ 1.618. This pattern appears in sunflower seeds, pine cones, and nautilus shells.", formula: "φ = (1+√5)/2 ≈ 1.618" },
+  { title: "Voronoi Diagram", desc: "Given a set of seed points, partition the plane so every location belongs to whichever seed is nearest. Each boundary is equidistant between two seeds. Click anywhere to place a new seed and watch the territories reorganize.", formula: "V(p) = {x : d(x,p) ≤ d(x,q) ∀q}" },
+  { title: "Logistic Map", desc: "A deceptively simple equation: xₙ₊₁ = rxₙ(1−xₙ). For small r the population stabilizes. As r grows it oscillates between 2 values, then 4, then 8 — period doubling. At r ≈ 3.57 it becomes chaotic.", formula: "xₙ₊₁ = r·xₙ·(1−xₙ)" },
+  { title: "Double Pendulum", desc: "Four pendulums, each starting 0.0003 radians apart. The same deterministic equations. After a few seconds, their paths are completely different. This is deterministic chaos: the future is fully determined by the present, but tiny differences amplify exponentially.", formula: "α₁,₂ = f(θ₁,θ₂,ω₁,ω₂) — Lagrangian mechanics" }
+];
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  const area = document.getElementById('canvasArea');
+  W = area.offsetWidth;
+  H = area.offsetHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx = W / 2; cy = H / 2;
+  state.mandelbrot.computed = false;
+  state.primes.computed = false;
+}
+
+window.addEventListener('resize', () => {
+  resize();
+  if (current === 1) state.mandelbrot.computed = false;
+  if (current === 6) { frame = 0; }
+  if (current === 8) { frame = 0; bifurcationDone = false; bifurcationOff = null; }
+  if (current === 9) { dpPendulums = []; }
+});
+resize();
+
+canvas.addEventListener('click', e => {
+  if (current !== 7) return;
+  if (!voronoiSeeds.length) return;
+  const r = canvas.getBoundingClientRect();
+  const scaleX = W / r.width;
+  const scaleY = H / r.height;
+  voronoiSeeds.push({ x: (e.clientX - r.left) * scaleX, y: (e.clientY - r.top) * scaleY, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, hue: Math.random() * 360 });
+});
+
+function show(n) {
+  current = n;
+  frame = 0;
+  t = 0;
+  cancelAnimationFrame(animId);
+  document.querySelectorAll('.nav-btn').forEach((b, i) => b.classList.toggle('active', i === n));
+
+  if (n === 10) {
+    canvas.style.display = 'none';
+    document.getElementById('proof-panel').style.display = 'block';
+    document.getElementById('proof-controls').style.display = 'flex';
+    document.getElementById('infoTitle').textContent = 'Proof';
+    document.getElementById('infoDesc').textContent = 'Five proofs stepped through interactively. Space or → to advance.';
+    document.getElementById('infoFormula').textContent = '';
+    loadProof(0);
+    return;
+  }
+
+  canvas.style.display = '';
+  document.getElementById('proof-panel').style.display = 'none';
+  document.getElementById('proof-controls').style.display = 'none';
+
+  if (n === 7) { voronoiSeeds = []; }
+  if (n === 8) { bifurcationDone = false; bifurcationOff = null; }
+  if (n === 9) { dpPendulums = []; }
+  document.getElementById('infoTitle').textContent = INFO[n].title;
+  document.getElementById('infoDesc').textContent = INFO[n].desc;
+  document.getElementById('infoFormula').textContent = INFO[n].formula;
+  ctx.clearRect(0, 0, W, H);
+  loop();
+}
+
+function loop() {
+  frame++;
+  t += 0.016;
+  drawers[current]();
+  animId = requestAnimationFrame(loop);
+}
+
+// ————————————————————————————————
+// 0. EULER'S IDENTITY
+// ————————————————————————————————
+function drawEuler() {
+  ctx.fillStyle = 'rgba(5,5,10,0.08)';
+  ctx.fillRect(0, 0, W, H);
+  const phase = t;
+  const r = Math.min(W / 6, H / 6);
+  const oy = cy - r * 0.15;
+  ctx.beginPath(); ctx.arc(cx, oy, r, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(96,80,192,0.2)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.strokeStyle = 'rgba(96,80,192,0.15)'; ctx.lineWidth = 0.5;
+  ctx.beginPath(); ctx.moveTo(cx - r * 1.3, oy); ctx.lineTo(cx + r * 1.3, oy);
+  ctx.moveTo(cx, oy - r * 1.3); ctx.lineTo(cx, oy + r * 1.3); ctx.stroke();
+  const px = cx + r * Math.cos(phase);
+  const py = oy - r * Math.sin(phase);
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, oy);
+  ctx.strokeStyle = 'rgba(80,200,120,0.4)'; ctx.lineWidth = 1; ctx.setLineDash([3,4]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(cx, py);
+  ctx.strokeStyle = 'rgba(200,80,120,0.4)'; ctx.lineWidth = 1; ctx.setLineDash([3,4]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(cx, oy); ctx.lineTo(px, py);
+  ctx.strokeStyle = 'rgba(200,200,240,0.7)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(220,210,255,0.9)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, oy, 32, -phase, 0);
+  ctx.strokeStyle = 'rgba(150,130,220,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+  const waveX = cx + r * 1.5, waveW = r * 0.9;
+  ctx.beginPath();
+  for (let i = 0; i < 200; i++) { const θ = phase - (i/200)*Math.PI*4; const wx = waveX+(i/200)*waveW; const wy = oy-r*Math.cos(θ)*0.5; i===0?ctx.moveTo(wx,wy):ctx.lineTo(wx,wy); }
+  ctx.strokeStyle='rgba(80,200,120,0.5)'; ctx.lineWidth=1.5; ctx.stroke();
+  const waveY = oy + r * 1.5;
+  ctx.beginPath();
+  for (let i = 0; i < 200; i++) { const θ = phase - (i/200)*Math.PI*4; const wy = waveY+(i/200)*waveW; const wx = cx+r*Math.sin(θ)*0.5; i===0?ctx.moveTo(wx,wy):ctx.lineTo(wx,wy); }
+  ctx.strokeStyle='rgba(200,80,120,0.5)'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.font='13px Georgia'; ctx.fillStyle='rgba(200,200,240,0.5)';
+  ctx.fillText('Re', cx+r*1.25, oy-10); ctx.fillText('Im', cx+8, oy-r*1.25);
+  ctx.font='12px Georgia';
+  ctx.fillStyle='rgba(80,200,120,0.6)'; ctx.fillText(`cos θ = ${Math.cos(phase).toFixed(3)}`, waveX+4, oy-24);
+  ctx.fillStyle='rgba(200,80,120,0.6)'; ctx.fillText(`sin θ = ${Math.sin(phase).toFixed(3)}`, cx+14, waveY+20);
+  const nearPi = Math.abs((phase % (Math.PI*2)) - Math.PI) < 0.08;
+  if (nearPi) {
+    ctx.font='20px Georgia'; ctx.fillStyle=`rgba(200,200,240,${0.9-Math.abs((phase%(Math.PI*2))-Math.PI)*11})`;
+    ctx.textAlign='center'; ctx.fillText('e^(iπ) + 1 = 0', cx, oy-r*1.6); ctx.textAlign='left';
+  }
+}
+
+// ————————————————————————————————
+// 1. MANDELBROT SET
+// ————————————————————————————————
+function drawMandelbrot() {
+  if (state.mandelbrot.computed && state.mandelbrot.offscreen) {
+    ctx.drawImage(state.mandelbrot.offscreen, 0, 0, W, H); return;
+  }
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  const offCtx = off.getContext('2d');
+  const data = offCtx.createImageData(W, H);
+  const maxIter = 80, zoom = 3.5, panX = -0.7, panY = 0;
+  for (let py = 0; py < H; py++) {
+    for (let px = 0; px < W; px++) {
+      const cr = (px/W-0.5)*zoom+panX, ci = (py/H-0.5)*zoom*(H/W)+panY;
+      let zr=0, zi=0, iter=0;
+      while (zr*zr+zi*zi<4 && iter<maxIter) { const tmp=zr*zr-zi*zi+cr; zi=2*zr*zi+ci; zr=tmp; iter++; }
+      const idx=(py*W+px)*4;
+      if (iter===maxIter) { data.data[idx]=data.data[idx+1]=data.data[idx+2]=0; }
+      else { const s=iter+1-Math.log(Math.log(Math.sqrt(zr*zr+zi*zi)))/Math.log(2), t2=s/maxIter;
+        data.data[idx]=Math.round(10+t2*80+Math.sin(t2*Math.PI*6)*60);
+        data.data[idx+1]=Math.round(5+t2*20+Math.sin(t2*Math.PI*4+1)*30);
+        data.data[idx+2]=Math.round(30+t2*150+Math.sin(t2*Math.PI*8+2)*60); }
+      data.data[idx+3]=255;
+    }
+  }
+  offCtx.putImageData(data,0,0); ctx.drawImage(off,0,0,W,H);
+  state.mandelbrot.offscreen=off; state.mandelbrot.computed=true;
+}
+
+// ————————————————————————————————
+// 2. LISSAJOUS
+// ————————————————————————————————
+function drawLissajous() {
+  ctx.fillStyle='rgba(5,5,10,0.04)'; ctx.fillRect(0,0,W,H);
+  const a=state.lissajous.a, b=state.lissajous.b, phase=t*0.3, r=Math.min(W,H)*0.38;
+  if (frame%240===0) { const ratios=[[1,1],[1,2],[1,3],[2,3],[3,4],[3,5],[4,5],[2,5]]; const idx=Math.floor(t/15)%ratios.length; state.lissajous.a=ratios[idx][0]; state.lissajous.b=ratios[idx][1]; }
+  ctx.beginPath();
+  for (let i=0;i<=2000;i++) { const θ=(i/2000)*Math.PI*2; const x=cx+r*Math.sin(a*θ+phase); const y=cy+r*Math.sin(b*θ); i===0?ctx.moveTo(x,y):ctx.lineTo(x,y); }
+  ctx.strokeStyle=`hsla(${(t*20)%360},60%,70%,0.4)`; ctx.lineWidth=1.5; ctx.stroke();
+  const θ=t*0.8, ldx=cx+r*Math.sin(a*θ+phase), ldy=cy+r*Math.sin(b*θ);
+  ctx.beginPath(); ctx.arc(ldx,ldy,5,0,Math.PI*2); ctx.fillStyle=`hsla(${(t*20)%360},80%,85%,0.9)`; ctx.fill();
+  ctx.font='14px Georgia'; ctx.fillStyle='rgba(200,200,240,0.4)'; ctx.textAlign='center';
+  ctx.fillText(`${a} : ${b}`,cx,cy+r+40); ctx.textAlign='left';
+}
+
+// ————————————————————————————————
+// 3. ULAM / PRIME SPIRAL
+// ————————————————————————————————
+function computePrimes(limit) {
+  const sieve=new Uint8Array(limit+1).fill(1); sieve[0]=sieve[1]=0;
+  for (let i=2;i*i<=limit;i++) if(sieve[i]) for(let j=i*i;j<=limit;j+=i) sieve[j]=0;
+  return sieve;
+}
+function drawPrimeSpiral() {
+  if (!state.primes.computed) {
+    const limit=20000, sieve=computePrimes(limit), pts=[];
+    let x=0,y=0,dx=1,dy=0,steps=1,stepCount=0,turnCount=0;
+    for (let n=1;n<=limit;n++) { if(sieve[n]) pts.push({x,y}); x+=dx; y+=dy; stepCount++; if(stepCount===steps){stepCount=0;const tmp=dx;dx=-dy;dy=tmp;turnCount++;if(turnCount%2===0)steps++;} }
+    state.primes.points=pts; state.primes.computed=true;
+  }
+  ctx.fillStyle='rgba(5,5,10,0.06)'; ctx.fillRect(0,0,W,H);
+  const pts=state.primes.points, scale=Math.min(W,H)/180, drift=t*0.5;
+  pts.forEach((p,i) => { const sx=cx+p.x*scale, sy=cy+p.y*scale; if(sx<0||sx>W||sy<0||sy>H)return; const hue=(i/pts.length*360+drift)%360; const alpha=0.5+0.3*Math.sin(i*0.1+t); ctx.fillStyle=`hsla(${hue},60%,75%,${alpha})`; ctx.fillRect(sx-0.8,sy-0.8,1.6,1.6); });
+}
+
+// ————————————————————————————————
+// 4. LORENZ ATTRACTOR
+// ————————————————————————————————
+function drawLorenz() {
+  ctx.fillStyle='rgba(5,5,10,0.02)'; ctx.fillRect(0,0,W,H);
+  const σ=10,ρ=28,β=8/3,dt=0.005;
+  let {x,y,z,trail}=state.lorenz;
+  for (let i=0;i<8;i++) { const dx=σ*(y-x),dy=x*(ρ-z)-y,dz=x*y-β*z; x+=dx*dt; y+=dy*dt; z+=dz*dt; trail.push({x,y,z}); if(trail.length>state.lorenz.maxTrail)trail.shift(); }
+  state.lorenz.x=x; state.lorenz.y=y; state.lorenz.z=z;
+  const scale=Math.min(W,H)/65, tilt=t*0.05;
+  for (let i=1;i<trail.length;i++) { const p=trail[i],prev=trail[i-1],alpha=(i/trail.length)*0.6,hue=200+(p.z/50)*60; const px=cx+(p.x*Math.cos(tilt)-p.y*Math.sin(tilt))*scale,py=cy+((p.x*Math.sin(tilt)+p.y*Math.cos(tilt))*0.4-(p.z-25))*scale; const ppx=cx+(prev.x*Math.cos(tilt)-prev.y*Math.sin(tilt))*scale,ppy=cy+((prev.x*Math.sin(tilt)+prev.y*Math.cos(tilt))*0.4-(prev.z-25))*scale; ctx.beginPath(); ctx.moveTo(ppx,ppy); ctx.lineTo(px,py); ctx.strokeStyle=`hsla(${hue},70%,70%,${alpha})`; ctx.lineWidth=0.8; ctx.stroke(); }
+  const hx=cx+(x*Math.cos(tilt)-y*Math.sin(tilt))*scale,hy=cy+((x*Math.sin(tilt)+y*Math.cos(tilt))*0.4-(z-25))*scale;
+  ctx.beginPath(); ctx.arc(hx,hy,3,0,Math.PI*2); ctx.fillStyle='rgba(220,210,255,0.9)'; ctx.fill();
+}
+
+// ————————————————————————————————
+// 5. FOURIER EPICYCLES
+// ————————————————————————————————
+function drawFourier() {
+  ctx.fillStyle='rgba(5,5,10,0.06)'; ctx.fillRect(0,0,W,H);
+  const harmonics=12, baseR=Math.min(W,H)*0.2;
+  let x=cx*0.5, y=cy;
+  const θ=t*0.8;
+  for (let n=1;n<=harmonics;n++) { const r=baseR*(4/(Math.PI*(2*n-1))), freq=2*n-1, angle=freq*θ; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.strokeStyle=`rgba(96,80,192,${0.15-n*0.008})`; ctx.lineWidth=0.8; ctx.stroke(); const nx=x+r*Math.cos(angle),ny=y+r*Math.sin(angle); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(nx,ny); ctx.strokeStyle=`rgba(140,120,220,${0.4-n*0.02})`; ctx.lineWidth=1; ctx.stroke(); x=nx; y=ny; }
+  ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fillStyle='rgba(220,200,255,0.9)'; ctx.fill();
+  if (!state.fourier.path) state.fourier.path=[];
+  state.fourier.path.unshift({x,y}); if(state.fourier.path.length>300)state.fourier.path.pop();
+  const waveStartX=Math.min(cx+60,W*0.6), maxWavePoints=Math.max(10,Math.floor((W-waveStartX-20)/2));
+  if(state.fourier.path.length>maxWavePoints) state.fourier.path.length=maxWavePoints;
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(waveStartX,y); ctx.strokeStyle='rgba(96,80,192,0.3)'; ctx.lineWidth=0.8; ctx.setLineDash([3,4]); ctx.stroke(); ctx.setLineDash([]);
+  if (state.fourier.path.length>1) { ctx.beginPath(); state.fourier.path.forEach((p,i)=>{const wx=waveStartX+i*2,wy=p.y; i===0?ctx.moveTo(wx,wy):ctx.lineTo(wx,wy);}); ctx.strokeStyle='rgba(140,200,160,0.7)'; ctx.lineWidth=1.5; ctx.stroke(); }
+  ctx.font='12px -apple-system,sans-serif'; ctx.fillStyle='rgba(170,155,230,0.85)'; ctx.textAlign='center';
+  ctx.fillText(`${harmonics} harmonics → square wave`,W*0.25,cy-Math.min(W,H)*0.26); ctx.textAlign='left';
+}
+
+// ————————————————————————————————
+// 6. FIBONACCI SPIRAL
+// ————————————————————————————————
+function drawFibonacci() {
+  if (frame>1) return;
+  ctx.clearRect(0,0,W,H);
+  const PHI=(1+Math.sqrt(5))/2;
+  const fibs=[1,1];
+  while(fibs[fibs.length-1]+fibs[fibs.length-2]<Math.min(W,H)*0.46) fibs.push(fibs[fibs.length-1]+fibs[fibs.length-2]);
+  const largest=fibs[fibs.length-1], unit=Math.min(W,H)*0.88/(largest+fibs[fibs.length-2]);
+  let rx=cx-(largest+fibs[fibs.length-2])*unit/2, ry=cy-largest*unit/2, rw=(largest+fibs[fibs.length-2])*unit, rh=largest*unit;
+  for (let i=fibs.length-1;i>=0;i--) { const s=fibs[i]*unit, phase=(fibs.length-1-i)%4, hue=i*24+200; let sx,sy,arcCx,arcCy,startA,endA;
+    if(phase===0){sx=rx+rw-s;sy=ry;arcCx=sx;arcCy=sy;startA=0;endA=Math.PI/2;rw-=s;}
+    else if(phase===1){sx=rx;sy=ry+rh-s;arcCx=sx+s;arcCy=sy;startA=Math.PI/2;endA=Math.PI;rh-=s;}
+    else if(phase===2){sx=rx;sy=ry;arcCx=sx+s;arcCy=sy+s;startA=Math.PI;endA=3*Math.PI/2;rx+=s;rw-=s;}
+    else{sx=rx;sy=ry;arcCx=sx;arcCy=sy+s;startA=-Math.PI/2;endA=0;ry+=s;rh-=s;}
+    ctx.strokeStyle=`hsla(${hue},55%,65%,0.3)`; ctx.lineWidth=0.8; ctx.strokeRect(sx,sy,s,s);
+    ctx.beginPath(); ctx.arc(arcCx,arcCy,s,startA,endA); ctx.strokeStyle=`hsla(${hue},70%,72%,0.9)`; ctx.lineWidth=1.6; ctx.stroke();
+  }
+  ctx.font='13px Georgia,serif'; ctx.fillStyle='rgba(165,155,220,0.6)'; ctx.textAlign='center';
+  ctx.fillText('φ = '+PHI.toFixed(8)+'…',cx,H-20); ctx.textAlign='left';
+}
+
+// ————————————————————————————————
+// 7. VORONOI
+// ————————————————————————————————
+let voronoiSeeds=[];
+function initVoronoi() {
+  voronoiSeeds=Array.from({length:24},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-0.5)*0.6,vy:(Math.random()-0.5)*0.6,hue:Math.random()*360}));
+}
+function drawVoronoi() {
+  if (!voronoiSeeds.length) initVoronoi();
+  voronoiSeeds.forEach(s=>{s.x+=s.vx;s.y+=s.vy;if(s.x<0||s.x>W){s.vx*=-1;s.x=Math.max(0,Math.min(W,s.x));}if(s.y<0||s.y>H){s.vy*=-1;s.y=Math.max(0,Math.min(H,s.y));}});
+  const step=6;
+  ctx.clearRect(0,0,W,H);
+  for (let py=0;py<H;py+=step) for(let px=0;px<W;px+=step) {
+    let minD=Infinity,closest=0,secD=Infinity;
+    voronoiSeeds.forEach((s,i)=>{const d=(px-s.x)**2+(py-s.y)**2; if(d<minD){secD=minD;minD=d;closest=i;}else if(d<secD)secD=d;});
+    const edge=Math.sqrt(secD)-Math.sqrt(minD)<2.5, s=voronoiSeeds[closest];
+    ctx.fillStyle=edge?'rgba(200,195,230,0.9)':`hsla(${s.hue},35%,${15+Math.sqrt(minD)*0.015}%,0.9)`;
+    ctx.fillRect(px,py,step,step);
+  }
+  voronoiSeeds.forEach(s=>{ctx.beginPath();ctx.arc(s.x,s.y,2.5,0,Math.PI*2);ctx.fillStyle=`hsla(${s.hue},60%,75%,0.9)`;ctx.fill();});
+}
+
+// ————————————————————————————————
+// 8. LOGISTIC MAP / BIFURCATION
+// ————————————————————————————————
+let bifurcationDone=false, bifurcationOff=null;
+function drawBifurcation() {
+  if (frame>1 && bifurcationDone) return;
+  if (frame===1) { bifurcationDone=false; bifurcationOff=null; }
+  if (!bifurcationOff) {
+    bifurcationOff=document.createElement('canvas'); bifurcationOff.width=W; bifurcationOff.height=H;
+    const oc=bifurcationOff.getContext('2d'); oc.fillStyle='#05050a'; oc.fillRect(0,0,W,H);
+    const rMin=2.5,rMax=4.0,steps=1000,skip=300,cols=Math.floor(W*1.5);
+    for(let i=0;i<cols;i++){const r=rMin+(rMax-rMin)*(i/cols);let x=0.5;for(let j=0;j<skip;j++)x=r*x*(1-x);for(let j=0;j<steps-skip;j++){x=r*x*(1-x);const px=Math.floor(i/1.5),py=Math.floor((1-x)*(H-20)+10),hue=220+(r-rMin)/(rMax-rMin)*80;oc.fillStyle=`hsla(${hue},65%,65%,0.08)`;oc.fillRect(px,py,1,1);}}
+    oc.font='11px -apple-system,system-ui,sans-serif'; oc.fillStyle='rgba(165,160,200,0.6)'; oc.textAlign='left'; oc.fillText('r = 2.5',10,H-8); oc.textAlign='right'; oc.fillText('r = 4.0',W-10,H-8); oc.textAlign='center'; oc.fillText('order ← chaos',W/2,H-8); oc.textAlign='left';
+  }
+  ctx.drawImage(bifurcationOff,0,0); bifurcationDone=true;
+}
+
+// ————————————————————————————————
+// 9. DOUBLE PENDULUM
+// ————————————————————————————————
+const DP_COLORS=['rgba(170,153,255,','rgba(255,136,100,','rgba(80,215,135,','rgba(255,210,70,'];
+const DP_RADII=[7,4,4,4];
+let dpPendulums=[];
+function initDP() { dpPendulums=[]; for(let i=0;i<4;i++) dpPendulums.push({th1:2.0+i*0.0003,th2:2.0,om1:0,om2:0}); }
+function dpF(th1,th2,om1,om2) { const d=th1-th2,den=3-Math.cos(2*d),g=9.8; const a1=(-3*g*Math.sin(th1)-g*Math.sin(th1-2*th2)-2*Math.sin(d)*(om2*om2+om1*om1*Math.cos(d)))/den; const a2=(2*Math.sin(d)*(2*om1*om1+2*g*Math.cos(th1)+om2*om2*Math.cos(d)))/den; return[om1,om2,a1,a2]; }
+function dpStep(p) { const dt=0.015; const[k10,k11,k12,k13]=dpF(p.th1,p.th2,p.om1,p.om2); const[k20,k21,k22,k23]=dpF(p.th1+k10*dt/2,p.th2+k11*dt/2,p.om1+k12*dt/2,p.om2+k13*dt/2); const[k30,k31,k32,k33]=dpF(p.th1+k20*dt/2,p.th2+k21*dt/2,p.om1+k22*dt/2,p.om2+k23*dt/2); const[k40,k41,k42,k43]=dpF(p.th1+k30*dt,p.th2+k31*dt,p.om1+k32*dt,p.om2+k33*dt); p.th1+=dt/6*(k10+2*k20+2*k30+k40); p.th2+=dt/6*(k11+2*k21+2*k31+k41); p.om1+=dt/6*(k12+2*k22+2*k32+k42); p.om2+=dt/6*(k13+2*k23+2*k33+k43); }
+function drawDoublePendulum() {
+  if (!dpPendulums.length) initDP();
+  ctx.fillStyle='rgba(5,5,10,0.04)'; ctx.fillRect(0,0,W,H);
+  const L=Math.min(W,H)*0.21, pivX=cx, pivY=H*0.28;
+  dpPendulums.forEach(p=>{dpStep(p);dpStep(p);});
+  const pos=dpPendulums.map(p=>{const x1=pivX+L*Math.sin(p.th1),y1=pivY+L*Math.cos(p.th1);return{x1,y1,x2:x1+L*Math.sin(p.th2),y2:y1+L*Math.cos(p.th2)};});
+  for(let i=3;i>=0;i--){ctx.beginPath();ctx.arc(pos[i].x2,pos[i].y2,DP_RADII[i],0,Math.PI*2);ctx.fillStyle=DP_COLORS[i]+(i===0?'1)':'0.85)');ctx.fill();}
+  ctx.lineWidth=1.5; ctx.strokeStyle='rgba(130,118,200,0.5)';
+  ctx.beginPath();ctx.moveTo(pivX,pivY);ctx.lineTo(pos[0].x1,pos[0].y1);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(pos[0].x1,pos[0].y1);ctx.lineTo(pos[0].x2,pos[0].y2);ctx.stroke();
+  ctx.beginPath();ctx.arc(pivX,pivY,3.5,0,Math.PI*2);ctx.fillStyle='rgba(170,165,220,0.9)';ctx.fill();
+  ctx.beginPath();ctx.arc(pos[0].x1,pos[0].y1,5,0,Math.PI*2);ctx.fillStyle='rgba(140,128,210,0.9)';ctx.fill();
+  if(frame<240){const a=Math.max(0,1-frame/240);ctx.font='11px -apple-system,sans-serif';ctx.fillStyle=`rgba(165,155,220,${a*0.5})`;ctx.textAlign='center';ctx.fillText('4 pendulums · Δθ₁ = 0.0003 rad',cx,H-32);ctx.textAlign='left';}
+}
+
+const drawers=[drawEuler,drawMandelbrot,drawLissajous,drawPrimeSpiral,drawLorenz,drawFourier,drawFibonacci,drawVoronoi,drawBifurcation,drawDoublePendulum];
+
+// Initialize
+document.getElementById('infoTitle').textContent=INFO[0].title;
+document.getElementById('infoDesc').textContent=INFO[0].desc;
+document.getElementById('infoFormula').textContent=INFO[0].formula;
+show(0);
+
+// ════════════════════════════════════════════
+// PROOF — interactive step-through proofs
+// ════════════════════════════════════════════
+const proofs = [
+  {
+    title: "Infinite primes",
+    claim: "There are infinitely many prime numbers. — Euclid, ~300 BCE",
+    steps: [
+      { stmt: "Assume there are finitely many primes: p₁, p₂, …, pₙ.", why: "We're trying to derive a contradiction from this assumption. The contradiction will prove the assumption is false." },
+      { stmt: "Form the number N = (p₁ × p₂ × … × pₙ) + 1.", why: "Multiply all the primes together and add 1. We've built a specific number to reason about." },
+      { stmt: "N is either prime itself, or N has a prime factor.", why: "Every integer greater than 1 is either prime or has a prime divisor. This holds because every integer above 1 has a smallest divisor above 1, and that smallest divisor is prime." },
+      { stmt: "N is not divisible by any prime in our list.", why: "Dividing N by any pᵢ from our list gives remainder 1 — because N = (a multiple of pᵢ) + 1. So no pᵢ divides N." },
+      { stmt: "If N is prime: it is a prime not on our list.", why: "We assumed our list contained all primes. N is prime and not on the list — contradiction." },
+      { stmt: "If N is not prime: its prime factor is not on our list.", why: "N's prime factor must divide N. But no prime on our list divides N (step 4). So the factor isn't on the list — contradiction." },
+      { stmt: "Either way, the assumption of finitely many primes leads to contradiction.", why: "Whether N is prime or not, we find a prime missing from our supposedly complete list." },
+      { stmt: "Therefore, there are infinitely many primes. ∎", why: "The only remaining conclusion: no finite list can contain all primes. The primes do not end." }
+    ]
+  },
+  {
+    title: "√2 is irrational",
+    claim: "The square root of 2 cannot be expressed as a ratio of two integers.",
+    steps: [
+      { stmt: "Assume √2 = p/q, where p and q are integers with no common factor.", why: "If √2 were rational, it could be written as a fraction in lowest terms. We assume this and look for a contradiction." },
+      { stmt: "Squaring both sides: 2 = p²/q². Rearranging: p² = 2q².", why: "Square both sides of √2 = p/q, then multiply both sides by q²." },
+      { stmt: "p² is even — it equals 2q², which is divisible by 2.", why: "A number times 2 is always even. So 2q² is even, and p² = 2q² is even." },
+      { stmt: "p is even.", why: "If p were odd, then p² would be odd (odd × odd = odd). Since p² is even, p must be even." },
+      { stmt: "Write p = 2k for some integer k.", why: "Since p is even, p/2 is a whole number; call it k, so p = 2k." },
+      { stmt: "Substituting: (2k)² = 2q², so 4k² = 2q², so q² = 2k².", why: "Replace p with 2k, expand, then divide both sides by 2." },
+      { stmt: "q² is even, so q is even — by the same reasoning as steps 3 and 4.", why: "q² = 2k² means q² is divisible by 2, which forces q itself to be even." },
+      { stmt: "Both p and q are even — but we assumed they had no common factor.", why: "If p and q are both even, they both have 2 as a factor. This directly contradicts step 1." },
+      { stmt: "The assumption is false. √2 is irrational. ∎", why: "No fraction in lowest terms can equal √2. It is not a ratio of integers." }
+    ]
+  },
+  {
+    title: "Cantor's diagonal",
+    claim: "The real numbers cannot be listed — there are strictly more of them than there are integers.",
+    steps: [
+      { stmt: "Assume the real numbers between 0 and 1 can be listed: r₁, r₂, r₃, …", why: "We're proving this is impossible. We start by accepting it as true and finding a contradiction." },
+      { stmt: "Write each number as an infinite decimal: r₁ = 0.d₁₁d₁₂d₁₃…, r₂ = 0.d₂₁d₂₂d₂₃…, and so on.", why: "Every real number between 0 and 1 has a decimal expansion. The notation dᵢⱼ means the jth decimal digit of the ith number." },
+      { stmt: "Look at the diagonal: d₁₁, d₂₂, d₃₃, … — the nth digit of the nth number.", why: "This diagonal runs through the table, touching exactly one digit from each listed number." },
+      { stmt: "Define a new number x: change each diagonal digit. If dₙₙ ≠ 5, make the nth digit of x equal 5. If dₙₙ = 5, make it 6.", why: "We're building x to deliberately differ from every listed number. Any rule that changes each digit and avoids 0 and 9 works." },
+      { stmt: "x differs from r₁ in the 1st decimal place.", why: "We chose x's 1st digit to differ from d₁₁, the 1st digit of r₁. So x ≠ r₁." },
+      { stmt: "x differs from r₂ in the 2nd decimal place, from r₃ in the 3rd, and from rₙ in the nth.", why: "By construction, x's nth digit ≠ dₙₙ. This means x differs from rₙ in at least one place, so x ≠ rₙ for every n." },
+      { stmt: "x is a real number between 0 and 1, but it is not on the list.", why: "x is a valid real number. But it differs from every rₙ, so it has no position on the list." },
+      { stmt: "The list cannot be complete. The reals are uncountable. ∎", why: "No matter how we list the reals between 0 and 1, the diagonal construction finds one that's missing. The reals are a strictly larger infinity than the integers." }
+    ]
+  },
+  {
+    title: "Sum of integers",
+    claim: "The sum 1 + 2 + 3 + … + n equals n(n+1)/2. — attributed to Gauss as a child",
+    steps: [
+      { stmt: "Let S = 1 + 2 + 3 + … + n.", why: "We want a closed formula for this sum — one that doesn't require adding n numbers." },
+      { stmt: "Write S again, in reverse order: S = n + (n−1) + (n−2) + … + 1.", why: "Addition doesn't depend on order. The sum is the same either way." },
+      { stmt: "Add both expressions: 2S = (1+n) + (2+(n−1)) + (3+(n−2)) + … + (n+1).", why: "Add corresponding terms from both rows." },
+      { stmt: "Every pair sums to (n+1).", why: "In each pair, the two terms add to n+1: 1+n = n+1, and 2+(n−1) = n+1, and k+(n+1−k) = n+1 for every k." },
+      { stmt: "There are exactly n pairs, so 2S = n(n+1).", why: "We wrote n pairs (one for each integer from 1 to n), and each pair contributes (n+1) to the total." },
+      { stmt: "Therefore S = n(n+1)/2. ∎", why: "Divide both sides by 2. For n = 100: S = 100 × 101 / 2 = 5050. In the story, the young Gauss reached this in seconds." }
+    ]
+  },
+  {
+    title: "Subsets of a set",
+    claim: "A set with n elements has exactly 2ⁿ subsets.",
+    steps: [
+      { stmt: "Consider any set with n elements: {a₁, a₂, …, aₙ}.", why: "We want to count all possible subsets — including the empty set and the whole set." },
+      { stmt: "To build a subset, decide for each element: include it, or don't.", why: "A subset is completely determined by which elements it contains. Each element is an independent yes/no choice." },
+      { stmt: "There are 2 choices for a₁ (in or out), independently 2 choices for a₂, and so on for each of the n elements.", why: "Including one element doesn't affect whether we include any other. The choices don't interfere." },
+      { stmt: "Each combination of choices produces a distinct subset.", why: "Two subsets differ if and only if at least one element appears in one but not the other." },
+      { stmt: "The total number of combinations is 2 × 2 × … × 2 (n times) = 2ⁿ.", why: "When we make n independent binary choices, the number of outcomes is 2 multiplied n times." },
+      { stmt: "Therefore a set with n elements has 2ⁿ subsets. ∎", why: "A 3-element set has 8 subsets. A 10-element set has 1,024. A 20-element set has 1,048,576. The growth is fast — and this count is exact." }
+    ]
+  }
+];
+
+let proofIdx = 0;
+let stepIdx  = 0;
+
+const proofTabsEl = document.getElementById('proof-tabs');
+const proofTitleEl = document.getElementById('proof-title');
+const proofClaimEl = document.getElementById('proof-claim');
+const stepsEl     = document.getElementById('steps');
+const btnNext     = document.getElementById('btn-next');
+const btnRestart  = document.getElementById('btn-restart');
+const indicator   = document.getElementById('step-indicator');
+
+// Build proof tabs
+proofs.forEach((p, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'proof-tab' + (i === 0 ? ' active' : '');
+  btn.textContent = p.title;
+  btn.addEventListener('click', () => loadProof(i));
+  proofTabsEl.appendChild(btn);
+});
+
+function loadProof(i) {
+  proofIdx = i;
+  stepIdx  = 0;
+  document.querySelectorAll('.proof-tab').forEach((t, j) => t.classList.toggle('active', j === i));
+  document.getElementById('infoFormula').textContent = '';
+  renderSteps();
+}
+
+function renderSteps() {
+  const steps = proofs[proofIdx].steps;
+  proofTitleEl.textContent = proofs[proofIdx].title;
+  proofClaimEl.textContent = proofs[proofIdx].claim;
+  stepsEl.innerHTML = '';
+  steps.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = 'step' + (i === steps.length - 1 ? ' qed' : '');
+    if (i < stepIdx) div.classList.add('revealed');
+    if (i === stepIdx) div.classList.add('current');
+    div.innerHTML = `<div class="step-number">Step ${i + 1}</div><div class="step-statement">${s.stmt}</div><div class="step-why">${s.why}</div>`;
+    stepsEl.appendChild(div);
+  });
+  updateControls();
+  if (stepIdx > 0) {
+    const els = stepsEl.querySelectorAll('.step');
+    const cur = els[stepIdx];
+    if (cur) setTimeout(() => cur.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  }
+}
+
+function updateControls() {
+  const total = proofs[proofIdx].steps.length;
+  const done  = stepIdx >= total - 1;
+  btnNext.textContent = done ? 'Done' : 'Next step';
+  btnNext.disabled    = done;
+  indicator.textContent = `${Math.min(stepIdx + 1, total)} / ${total}`;
+}
+
+function advance() {
+  const total = proofs[proofIdx].steps.length;
+  if (stepIdx < total - 1) { stepIdx++; renderSteps(); }
+}
+
+btnNext.addEventListener('click', advance);
+btnRestart.addEventListener('click', () => loadProof(proofIdx));
+
+document.addEventListener('keydown', e => {
+  if (current !== 10) return;
+  if (e.code === 'Space' || e.code === 'ArrowRight') { e.preventDefault(); advance(); }
+  if (e.code === 'ArrowLeft' && stepIdx > 0) { stepIdx--; renderSteps(); }
+});
+</script>
+</body>
+</html>
