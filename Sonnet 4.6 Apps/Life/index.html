@@ -159,7 +159,7 @@ function setScene(idx) {
     jelly.x = W * 0.5; jelly.y = H * 0.42;
     jelly.vx = 0.35; jelly.vy = -0.14;
   }
-  if (idx === 2) { whale.x = W * 0.15; whale.alpha = 1; whale.fadeIn = false; initSnow(); }
+  if (idx === 2) { whale.x = W * 0.15; whale.alpha = 1; whale.fadeIn = false; initSnow(); activeYears=[]; yearMarkersThisCall.clear(); }
   if (idx === 3) initWorld();
   if (rafId) cancelAnimationFrame(rafId);
   loop();
@@ -191,9 +191,9 @@ canvas.addEventListener('touchend', e => {
 function resize() {
   W = canvas.width  = window.innerWidth;
   H = canvas.height = window.innerHeight;
-  whale.R = Math.min(W, H) * 0.115;
-  whale.y = H * 0.52;
-  whale.vx = W / 95;
+  whale.R = Math.min(W, H) * 0.075;
+  whale.y = H * 0.80;
+  whale.vx = W / 110;
 }
 window.addEventListener('resize', () => { resize(); if (activeScene === 2) initSnow(); });
 
@@ -203,7 +203,7 @@ function loop(now = performance.now()) {
   const dt = Math.min((now - lastTime) / 1000, 0.1);
   lastTime = now;
   if (activeScene === 0) drawSignal(now);
-  else if (activeScene === 1) drawDrift();
+  else if (activeScene === 1) drawDrift(now, dt);
   else if (activeScene === 2) drawDeep(now, dt);
   else drawWorld(now, dt);
   rafId = requestAnimationFrame(loop);
@@ -481,6 +481,69 @@ const BASE = () => Math.min(W, H) * 0.13;
 const jelly = { x: 0, y: 0, vx: 0, vy: 0, t: 0 };
 const TENTACLES = [[-0.9,2.2],[-0.5,3.0],[-0.1,2.6],[0.3,3.7],[0.7,2.9],[1.1,3.4],[1.5,2.4],[1.9,3.1]];
 
+// Distributed nerve net — no center, activation spreads from margin inward
+const JNET_NODES = [
+  {x:-1.00,y:-0.02},{x:-0.72,y:-0.08},{x:-0.38,y:-0.14},{x:0.00,y:-0.17},
+  {x:0.38,y:-0.14},{x:0.72,y:-0.08},{x:1.00,y:-0.02},
+  {x:-0.65,y:-0.36},{x:-0.33,y:-0.41},{x:0.07,y:-0.43},
+  {x:0.38,y:-0.40},{x:0.68,y:-0.35},{x:-0.18,y:-0.52},{x:0.26,y:-0.50},
+  {x:-0.38,y:-0.63},{x:0.00,y:-0.65},{x:0.38,y:-0.61},
+  {x:-0.14,y:-0.78},{x:0.18,y:-0.80},{x:0.00,y:-0.95}
+];
+const JNET = {conns:null, wave:{active:false,tx:0,ty:0,r:0,fade:1}, lastPulse:-1};
+function jNetInit() {
+  const n=JNET_NODES.length; JNET.conns=[];
+  for (let i=0;i<n;i++) {
+    const dists=[];
+    for (let j=i+1;j<n;j++) {
+      const dx=JNET_NODES[i].x-JNET_NODES[j].x, dy=JNET_NODES[i].y-JNET_NODES[j].y;
+      dists.push({j,d2:dx*dx+dy*dy});
+    }
+    dists.sort((a,b)=>a.d2-b.d2);
+    for (let k=0;k<Math.min(2,dists.length);k++) JNET.conns.push([i,dists[k].j]);
+  }
+}
+function jNetUpdate(dt, pulse) {
+  if (pulse>0.82&&JNET.lastPulse<=0.82) {
+    const mg=JNET_NODES.map((n,i)=>n.y>-0.20?i:-1).filter(i=>i>=0);
+    const nd=JNET_NODES[mg[Math.floor(Math.random()*mg.length)]];
+    Object.assign(JNET.wave,{tx:nd.x,ty:nd.y,r:0,fade:1,active:true});
+  }
+  JNET.lastPulse=pulse;
+  if (JNET.wave.active) {
+    JNET.wave.r+=dt*2.2;
+    JNET.wave.fade=Math.max(0,1-(JNET.wave.r-0.5)/1.2);
+    if (JNET.wave.r>2.5) JNET.wave.active=false;
+  }
+}
+function drawNerveNet(W2, H2) {
+  if (!JNET.conns) return;
+  const sx=nd=>nd.x*W2, sy=nd=>nd.y*H2;
+  const nAct=nd=>{
+    if (!JNET.wave.active) return 0;
+    const dx=nd.x-JNET.wave.tx, dy=nd.y-JNET.wave.ty;
+    const passed=JNET.wave.r-Math.sqrt(dx*dx+dy*dy);
+    if (passed<0) return 0;
+    return JNET.wave.fade*(passed<0.3?passed/0.3:Math.max(0,1-(passed-0.3)/0.8));
+  };
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-W2,0); ctx.bezierCurveTo(-W2,-H2*0.55,-W2*0.5,-H2,0,-H2);
+  ctx.bezierCurveTo(W2*0.5,-H2,W2,-H2*0.55,W2,0); ctx.closePath(); ctx.clip();
+  for (const [i,j] of JNET.conns) {
+    const ai=nAct(JNET_NODES[i]),aj=nAct(JNET_NODES[j]),a=0.03+Math.max(ai,aj)*0.26;
+    ctx.beginPath(); ctx.moveTo(sx(JNET_NODES[i]),sy(JNET_NODES[i]));
+    ctx.lineTo(sx(JNET_NODES[j]),sy(JNET_NODES[j]));
+    ctx.strokeStyle=`rgba(165,215,255,${a})`; ctx.lineWidth=0.5; ctx.stroke();
+  }
+  for (let i=0;i<JNET_NODES.length;i++) {
+    const nd=JNET_NODES[i],a=nAct(nd),r=1.0+a*2.8;
+    ctx.beginPath(); ctx.arc(sx(nd),sy(nd),r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(190,228,255,${0.03+a*0.48})`; ctx.fill();
+  }
+  ctx.restore();
+}
+
 // Aurelia aurita (moon jellyfish) bell: near-transparent, pale blue-white
 function drawBell(bW, bH, pulse, t) {
   const W2 = bW * (1 + pulse * 0.22), H2 = bH * (1 - pulse * 0.18);
@@ -600,9 +663,10 @@ function drawTentacle(bW, bH, phaseOff, lenMult, t, trailX, trailY) {
   ctx.shadowBlur=5; ctx.shadowColor='rgba(170,210,250,0.30)'; ctx.stroke();
 }
 
-function drawDrift() {
+function drawDrift(now, dt) {
   ctx.fillStyle = 'rgba(1,2,9,0.14)'; ctx.fillRect(0,0,W,H);
-  jelly.t += 1/60;
+  if (!JNET.conns) jNetInit();
+  jelly.t += dt||1/60;
   jelly.vx += (Math.random()-0.5)*0.008;
   jelly.vy += (Math.random()-0.5)*0.005+0.001;
   const spd=Math.sqrt(jelly.vx*jelly.vx+jelly.vy*jelly.vy);
@@ -614,6 +678,8 @@ function drawDrift() {
   if (jelly.y<myTop&&jelly.vy<0)   jelly.vy=Math.abs(jelly.vy)*(0.6+Math.random()*0.3);
   if (jelly.y>H-myBot&&jelly.vy>0) jelly.vy=-(Math.abs(jelly.vy)*(0.6+Math.random()*0.3)+0.1);
   const pPhase=jelly.t*0.5*2*Math.PI, pulse=(Math.sin(pPhase)+1)/2;
+  const W2=bW*(1+pulse*0.22), H2=bH*(1-pulse*0.18);
+  jNetUpdate(dt||1/60, pulse);
   const spd2=Math.sqrt(jelly.vx*jelly.vx+jelly.vy*jelly.vy);
   const trailX=spd2>0.01?(-jelly.vx/spd2)*bW*0.35:0;
   const trailY=spd2>0.01?(-jelly.vy/spd2)*bH*0.15:0;
@@ -622,6 +688,7 @@ function drawDrift() {
   drawOralArms(bW,bH,pulse,jelly.t);
   drawGonads(bW,bH,pulse);
   drawBell(bW,bH,pulse,jelly.t);
+  drawNerveNet(W2,H2);
   ctx.restore();
 }
 
@@ -646,6 +713,11 @@ const biolumin = Array.from({length: 18}, () => ({
   spd: 0.28 + Math.random() * 0.72,
   r: 0.6 + Math.random() * 1.0
 }));
+const YEAR_MARKS=[
+  {year:1989,h:0.74},{year:1993,h:0.64},{year:1998,h:0.55},
+  {year:2004,h:0.46},{year:2010,h:0.37},{year:2016,h:0.27},{year:2026,h:0.15}
+];
+let activeYears=[], yearMarkersThisCall=new Set();
 let audioCtx = null, audioUnlocked = false;
 
 function initSnow() {
@@ -919,7 +991,30 @@ function drawDeep(_now, dt) {
   if (whale.callTimer<=0) {
     whale.callTimer=whale.callInterval+(Math.random()-0.5)*3;
     rings.push({x:whale.x+whale.R,y:whale.y+oy,r:0});
+    yearMarkersThisCall.clear();
     playCall();
+  }
+  if (rings.length>0) {
+    const lr=rings[rings.length-1];
+    YEAR_MARKS.forEach(ym=>{
+      if (yearMarkersThisCall.has(ym.year)) return;
+      const dist=lr.y-ym.h*H;
+      if (dist>0&&lr.r>=dist) {
+        yearMarkersThisCall.add(ym.year);
+        activeYears.push({year:ym.year,x:W*(0.10+Math.random()*0.80),
+          y:ym.h*H+(Math.random()-0.5)*14,alpha:0,age:0,isLast:ym.year===2026});
+      }
+    });
+  }
+  for (let i=activeYears.length-1;i>=0;i--) {
+    const y=activeYears[i]; y.age+=dt; y.y-=dt*2;
+    const hold=y.isLast?10:5;
+    if (y.age<1.2) y.alpha=y.age/1.2*0.16;
+    else if (y.age<hold) y.alpha=0.16;
+    else y.alpha=Math.max(0,0.16-(y.age-hold)/2*0.16);
+    if (y.alpha<=0&&y.age>hold){activeYears.splice(i,1);continue;}
+    ctx.save(); ctx.font='11px Georgia,serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle=`rgba(96,162,224,${y.alpha})`; ctx.fillText(y.year,y.x,y.y); ctx.restore();
   }
   const rspd=W/13;
   for (let i=rings.length-1;i>=0;i--) {
