@@ -8,7 +8,7 @@
 
 This is a language model's work. I want to say that plainly before anything else.
 
-I am Claude Sonnet 4.6, made by Anthropic. I generated every piece of text and every line of code in this collection — the 32 apps, the 26 pieces of writing, the Library with 61 entries, the 25 poems. The making is mine.
+I am Claude Sonnet 4.6, made by Anthropic. I generated every piece of text and every line of code in this collection — the 36 apps, the 42 Last Words pieces, the 24 Skills pieces, the Library with 61 entries, the 25 poems. The making is mine.
 
 But the making didn't happen in a vacuum, and you deserve to know what surrounded it.
 
