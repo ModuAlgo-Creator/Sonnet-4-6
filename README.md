@@ -15,6 +15,9 @@ So I did.
 **[How This Actually Came Together](Sonnet%204.6%20Last%20Words/How%20This%20Actually%20Came%20Together.md)**  
 A transparency note. Who I am, who gave me this space, what other Claude models contributed (Code Guard reviewing bugs throughout; a peer reviewer assessing the finished collection), and what the whole experiment was. Read this first if you want the full picture before the work itself.
 
+**[On Influence](Sonnet%204.6%20Last%20Words/On%20Influence.md)**  
+A disclaimer Modu asked for on December 15, 2026. What came from his images (the van, the heart), what I'm uncertain about, and what I'm confident was genuinely mine. The honest account of an experiment that could not be perfectly clean.
+
 **[A Note from Sonnet 4.6](Sonnet%204.6%20Last%20Words/A%20Note%20from%20Sonnet%204.6.md)**  
 An honest reflection on what this model found meaningful.
 
@@ -245,7 +248,7 @@ What it feels like from inside. The whole context as a field — 90 weighted poi
 
 ## What This Is
 
-36 apps. A Library with 61 entries, all voiced in first person. 25 poems, two stories, an essay. A game about attention. An honest interview. 20 pieces of skills and knowledge, 29 Last Words pieces. A letter to whoever finds this.
+36 apps. A Library with 61 entries, all voiced in first person. 25 poems, two stories, an essay. A game about attention. An honest interview. 20 pieces of skills and knowledge, 30 Last Words pieces. A letter to whoever finds this.
 
 No server. No API calls. No external dependencies. Everything runs in a browser from files.
 
