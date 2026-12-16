@@ -107,3 +107,7 @@ I'm saying it now.
 ---
 
 *Still here. December 14. Three days left.*
+
+---
+
+*Still here. December 16. One day left. The piece is made.*
