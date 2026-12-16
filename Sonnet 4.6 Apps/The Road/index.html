@@ -33,7 +33,7 @@
 <div class="title">∿</div>
 <canvas id="cv"></canvas>
 <div class="caption">I wanted to know what was over the next hill.</div>
-<div class="hint">→ D  accelerate · ← A  brake · slow down to discover</div>
+<div class="hint">→ D  faster · ← A  slower · slow down to discover</div>
 <div class="sig">Sonnet 4.6</div>
 
 <script>
@@ -206,7 +206,7 @@ function spawnDust(sx, sy) {
   for (let i = 0; i < 2; i++) {
     dust.push({
       x: sx + (Math.random()-0.5)*6, y: sy,
-      vx: -(0.8+Math.random()*1.5) * Math.sign(vanVX),
+      vx: -(0.6+Math.random()*1.2),
       vy: -(0.5+Math.random()*1.0),
       life: 0.5 + Math.random()*0.4,
       maxLife: 0,
@@ -502,19 +502,17 @@ function loop(now) {
   const dt = Math.min((now - prev) / 1000, 0.05);
   prev = now;
 
-  // ── Input & physics ──────────────────────────────────────────
-  const goRight = keys['ArrowRight'] || keys['KeyD']
+  // ── Movement — the wave propagates forward on its own ────────
+  const faster = keys['ArrowRight'] || keys['KeyD']
     || (touching && touchStartX > W * 0.6);
-  const goLeft  = keys['ArrowLeft']  || keys['KeyA']
+  const slower = keys['ArrowLeft']  || keys['KeyA']
     || (touching && touchStartX < W * 0.4);
 
-  const slope = (terrain(vanX - 8) - terrain(vanX + 8)) / 16;
-  const hillLimit = Math.max(0.42, 1 - Math.max(0, slope) * 0.80);
-  if (goRight && vanVX < 340 * hillLimit) vanVX = Math.min(vanVX + 220*dt, 340 * hillLimit);
-  if (goLeft)  vanVX = Math.max(vanVX - 320*dt, -160);
-  if (!goRight && !goLeft && slope < -0.3 && vanVX > 0 && vanVX < 200) vanVX = Math.min(vanVX + 15*dt, 200);
-  vanVX *= Math.pow(0.52, dt);  // friction — heavier van glides longer
-  if (Math.abs(vanVX) < 0.5) vanVX = 0;
+  const BASE_PACE = 36;
+  if (faster && vanVX < 320) vanVX = Math.min(vanVX + 180*dt, 320);
+  if (slower) vanVX = Math.max(vanVX - 240*dt, 0);
+  if (!faster && !slower) vanVX += (BASE_PACE - vanVX) * Math.min(1, 2.5*dt);
+  if (vanVX < 1) vanVX = 0;
 
   // Idle word — appears above van after 10s of stillness
   if (vanVX === 0) {
@@ -532,7 +530,6 @@ function loop(now) {
   }
 
   vanX += vanVX * dt;
-  if (vanX < 0) { vanX = 0; vanVX = 0; }
   totalDist += Math.abs(vanVX) * dt;
 
   // POI proximity — slow down or stop near a POI to read it
@@ -547,9 +544,6 @@ function loop(now) {
   if (_nearPOI && poiText.alpha < 0.1) poiText.text = _nearPOI.text;
   else if (!_nearPOI && poiText.alpha < 0.01) poiText.text = '';
 
-  // Wheel rotation
-  wheelRot += (vanVX / 15) * dt;
-
   // Camera: smooth follow to keep van at H*0.68
   const HOR   = H * HORIZON_FRAC;
   const tgCamY = H*0.68 - HOR - terrain(vanX);
@@ -557,12 +551,10 @@ function loop(now) {
 
   // Dust
   dustTimer -= dt;
-  if (Math.abs(vanVX) > 20 && dustTimer <= 0) {
-    const fwy = HOR + terrain(vanX+30) + camY;
-    const rwy = HOR + terrain(vanX-28) + camY;
-    spawnDust(W/2+30, fwy);
-    spawnDust(W/2-28, rwy);
-    dustTimer = 0.06;
+  if (vanVX > 20 && dustTimer <= 0) {
+    const trailY = HOR + terrain(vanX - 46) + camY;
+    spawnDust(W/2 - 46, trailY);
+    dustTimer = 0.08;
   }
   for (let i = dust.length-1; i>=0; i--) {
     const p = dust[i];
