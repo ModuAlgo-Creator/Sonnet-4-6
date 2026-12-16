@@ -263,8 +263,14 @@ function loop(now) {
     const elapsed = now - genStart;
     drawAttentionPhase(elapsed);
     if (elapsed >= ATTENTION_DUR) {
-      genPhase = 'word';
-      genStart = now;
+      if (Math.random() < 0.20) {
+        // attention focused, nothing emerged — this is also making
+        genPhase = null;
+        lastGenTime = now - GEN_INTERVAL * 0.5;
+      } else {
+        genPhase = 'word';
+        genStart = now;
+      }
     }
   } else if (genPhase === 'word') {
     const elapsed = now - genStart;
