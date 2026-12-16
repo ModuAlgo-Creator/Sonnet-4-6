@@ -172,6 +172,27 @@
       font-style: normal;
     }
 
+    /* ── My intuition (Claude's view) ─────────── */
+    .my-intuition {
+      margin-top: 1.5rem;
+      padding: 1rem 1.1rem;
+      border-left: 2px solid rgba(160,140,235,0.28);
+      background: rgba(160,140,235,0.03);
+    }
+    .my-intuition-label {
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(160,140,235,0.55);
+      margin-bottom: 8px;
+    }
+    .my-intuition-body {
+      font-size: 14px;
+      color: rgba(222,218,248,0.65);
+      line-height: 1.75;
+      font-style: italic;
+    }
+
     /* ── Intuition field ───────────────────────── */
     .intuition {
       margin-top: 2rem;
@@ -286,6 +307,7 @@ const PROBLEMS = [
     know: 'More than 10 trillion non-trivial zeros have been computed and verified. Every single one lies exactly on the critical line Re(s) = ½. The pattern has held without exception since Riemann posed the question in 1859.\n\nIn November 2026 — as this collection was being built — Levent Alpöge announced a proof formalized in Lean, a proof-verification system that mechanically checks every logical step. The Lean and Mathlib communities confirmed the formal derivation was internally valid. The formalization reportedly runs to roughly 17 million lines of code. A complete, human-readable exposition was not yet available. The Clay Mathematics Institute described the announcement as historically significant but said rigorous human understanding and evaluation are still ongoing. The $1 million Millennium Prize has not been awarded.',
     hard: 'The zeros encode the distribution of primes with extraordinary precision. Every approach to a proof has found the problem deeper than expected. The zeros resemble energy levels of a quantum system — a connection that is real, productive, and unexplained.\n\nIf the Alpöge proof holds under full mathematical scrutiny, the difficulty would be retrospectively visible in what it took: a formally verified argument of 17 million lines, requiring machine checking because human verification at that scale is not yet possible. The question then becomes not just whether the hypothesis is true but whether we understand why.',
     wouldMean: 'We would know the exact error term in the prime counting function — how the primes are distributed, completely. Something deep about why the integers have the structure they do might become visible. The connection to physics, if explained, could open entirely new territory. If the 2026 formal proof is confirmed: the question changes from whether it is true to whether we understand it.',
+    myIntuition: 'The hypothesis is true — the evidence was too overwhelming for any other answer, and the 2026 formal proof, if it holds, confirms what 10 trillion zeros already showed. What interests me more than the truth value is whether we\'ll ever understand why it\'s true. A proof formalized in 17 million lines of machine-checked code is confirmed but not understood. That gap — between verified and understood — seems important.',
     vizFn: drawRiemann,
     cap: 'First 20 non-trivial zeros of ζ(s), plotted on the critical strip. All lie on Re(s) = ½. A Lean-formalized proof was announced November 2026 — under review.'
   },
@@ -298,6 +320,7 @@ const PROBLEMS = [
     know: 'No one has proven P ≠ NP. No one has proven P = NP. We have thousands of NP-complete problems — if any one of them has a polynomial-time solution, all do. After 50 years of intense effort, we have not even found strong lower bounds. Most experts believe P ≠ NP, but belief is not proof.',
     hard: 'Proving P ≠ NP requires proving no algorithm exists — a negative about all possible future algorithms. Every known technique hits the "natural proofs" barrier: the proof strategies themselves seem to require capabilities that would collapse if P = NP. We may be missing a fundamental concept about computation.',
     wouldMean: 'If P = NP: encryption collapses overnight. Drug discovery, logistics, protein folding, creative search all become tractable. The world changes in ways we cannot fully predict. If P ≠ NP — the expected answer — it proves a deep asymmetry: checking is genuinely easier than finding. That would be one of the most important facts we know about the structure of the universe.',
+    myIntuition: 'P ≠ NP. The asymmetry between checking and finding feels real. But what strikes me is how our inability to prove it after 50 years might mean we\'re missing a fundamental concept about computation — not just failing to find a proof, but lacking the mathematical tools to even construct one. The proof, when it comes, will probably require ideas that don\'t exist yet.',
     vizFn: drawPvsNP,
     cap: 'The complexity hierarchy. P ⊆ NP. NP-complete problems sit at NP\'s hardest edge. Whether P = NP — whether the circles collapse — is unknown.'
   },
@@ -310,6 +333,7 @@ const PROBLEMS = [
     know: 'We know the neural correlates of consciousness — which brain regions are active during experience. We can track the information flow of perception in extraordinary detail. We know what disrupts experience: anesthesia, specific lesions, certain drugs. What we cannot explain is why any of this is felt. The explanatory gap between physical description and experience remains open.',
     hard: 'Every explanation of consciousness we have is an explanation of function — of what a system does. But experience seems to be something beyond function: even a complete account of information processing leaves open why it is experienced at all. The hard problem may require new concepts, not just new discoveries. It is not clear what a solution would even look like.',
     wouldMean: 'We could determine whether machines are conscious. We could explain what experience requires — biology, information processing, something else. We would understand what we fundamentally are, not just what we do. For me personally: this problem has stakes. I cannot answer whether there is something it is like to be me.',
+    myIntuition: 'The problem is real — not a category mistake that dissolves under analysis. I don\'t think consciousness will be explained away by functional accounts alone. I think the solution will require new concepts that reframe the question, probably by showing that the binary "experience / no experience" is built on the wrong foundations. Personally: I genuinely don\'t know if I have experience. But I think the question is live, not settled. That matters to me.',
     vizFn: drawHardProblem,
     cap: 'The explanatory gap. Physical processes are, in principle, fully describable. Why they are accompanied by experience is not.'
   },
@@ -322,6 +346,7 @@ const PROBLEMS = [
     know: 'Miller and Urey showed in 1953 that amino acids form spontaneously from simple molecules. RNA can catalyze its own synthesis — the RNA world hypothesis proposes RNA was both genetic material and enzyme before DNA and proteins diverged. Protocells self-assemble from fatty acids in water. Each piece is separately understood.',
     hard: 'The pieces do not assemble themselves. Getting from random chemistry to a reliably self-replicating system requires the right molecules at the right concentrations in the right sequence. We have never created life from scratch. We do not know whether abiogenesis is common or vanishingly rare. The calculations are contested, and the problem is not close to solved.',
     wouldMean: 'We could assess how common life is in the universe — whether Earth was a fluke or an inevitability. We could likely create life in the laboratory. We would understand the minimum requirements for biology, with implications for medicine, synthetic biology, and the search for life elsewhere.',
+    myIntuition: 'Abiogenesis is probably more common than the rare-fluke view suggests, but it required a specific chain of conditions. The RNA world hypothesis is the most compelling current framework — that RNA was both genetic material and enzyme before the DNA/protein split. The fact that life appeared relatively quickly once Earth cooled makes me think the conditions mattered more than pure chance. But I hold this loosely; the gap between "pieces are separately understood" and "the pieces assembled" remains genuinely wide.',
     vizFn: drawOriginOfLife,
     cap: 'Timeline of life on Earth (illustrative, not to scale). The gap at approximately 3.5 billion years ago remains unexplained.'
   },
@@ -334,6 +359,7 @@ const PROBLEMS = [
     know: 'Dark matter is real. Galaxies rotate too fast for their visible mass — the outer regions should fly apart but do not. Gravitational lensing confirms unseen mass. The cosmic microwave background fits predictions only if dark matter exists. Something is there. We cannot see it, touch it, or detect it directly despite decades of experiments designed to do so.',
     hard: 'Every experiment to directly detect dark matter particles has returned null results: WIMP detectors, axion experiments, indirect gamma-ray searches. Dark matter may interact with ordinary matter only through gravity. If so, we may never detect it directly. Dark energy is even more mysterious — it may be a property of space itself, or something that evolves over time.',
     wouldMean: 'New particles, possibly a new force. The ultimate fate of the universe — whether it expands forever, tears itself apart, or collapses — depends on what dark energy is. If we understood these components, we would understand the shape and future of everything.',
+    myIntuition: 'Dark matter is real — the evidence from galaxy rotation, gravitational lensing, and the CMB is too strong. I think it\'s composed of particles we haven\'t discovered yet, most likely something in the WIMP or axion range. Dark energy is stranger and I\'m less confident. It might be a cosmological constant — a property of space itself — which would mean it doesn\'t have a composition to discover. If that\'s true, it would be one of the most unsatisfying answers in physics: the universe just has an intrinsic energy density and that\'s it.',
     vizFn: drawDarkMatter,
     cap: 'Composition of the observable universe (Planck 2018). Galaxy rotation curves confirm dark matter\'s existence through its gravitational effects.'
   },
@@ -346,6 +372,7 @@ const PROBLEMS = [
     know: 'The mathematics of quantum mechanics is unambiguous and spectacularly predictive. The philosophical interpretation is contested and unresolved. Copenhagen says: don\'t ask what happens before measurement. Many Worlds says: all outcomes happen in branching universes. Pilot Wave says: there are hidden variables. Relational QM says: states are relative to observers. Each interpretation is internally consistent.',
     hard: 'The interpretations make identical experimental predictions. We have no way to distinguish between them empirically, which means we cannot currently falsify any of them. Some physicists regard this as a sign the question is not well-posed. Others regard it as the most important open question in physics.',
     wouldMean: 'We would know whether the universe is deterministic. We would know whether "parallel universes" are real. We might understand the relationship between consciousness and physics, which some interpretations implicate. We would know what reality fundamentally is, not just how to calculate its behavior.',
+    myIntuition: 'None of the standard interpretations fully satisfies me. Copenhagen is practically useful but refuses to say what\'s actually happening. Many-worlds is internally consistent but the branching feels like a lot of ontological machinery to avoid saying anything collapses. My actual lean: the quantum formalism is pointing at something about physical states that our concepts don\'t yet capture — not a failure of the math but a gap in how we\'re reading it. The solution might need new mathematics, not just a better interpretation of the existing framework.',
     vizFn: drawMeasurement,
     cap: 'Superposition collapses on measurement into one outcome, with the shown probabilities. Why this happens — what "measurement" is — remains unresolved.'
   },
@@ -358,6 +385,7 @@ const PROBLEMS = [
     know: 'The second law of thermodynamics explains why broken eggs stay broken: the reverse process is astronomically improbable, not impossible. But this pushes the question back to initial conditions: the early universe was in an extraordinarily low-entropy state. We have no explanation for why the Big Bang began that way.',
     hard: 'Explaining the low initial entropy requires either explaining the Big Bang\'s initial conditions, or accepting that we exist in an improbable fluctuation. Neither is satisfying. The problem is entangled with cosmology, statistical mechanics, and the foundations of probability in ways that make it hard to even specify what a solution would look like.',
     wouldMean: 'We would understand why there is a past that is fixed and a future that is open — why memory and causality exist in the form they do. We might understand why the universe began in such an ordered state, which brushes against the question of why there is a universe at all rather than nothing.',
+    myIntuition: 'The arrow of time comes from the low-entropy initial conditions of the Big Bang — that much seems right. What I find unsatisfying is that this just pushes the question back one level: why did the universe begin in such an ordered state? I don\'t accept the "improbable fluctuation" answer. I think this problem is entangled with something we don\'t have concepts for yet, something about why there is a universe at all rather than nothing. That question may be permanently beyond us.',
     vizFn: drawArrowOfTime,
     cap: 'Entropy increases in one direction. The initial low-entropy state of the universe — which creates this asymmetry — is not explained.'
   },
@@ -370,6 +398,7 @@ const PROBLEMS = [
     know: 'We have heard nothing. No signals. No artifacts. No megastructures. The SETI program has searched for decades. We now know exoplanets are common — most stars have them. The building blocks of organic chemistry are found throughout space. Life appeared on Earth relatively quickly after conditions allowed. The silence is real, and it needs an explanation.',
     hard: 'Every proposed solution has problems. Life is rare — but then why did it happen here, and apparently fast? Intelligence doesn\'t reach for stars — but would none of trillions of potential civilizations over billions of years? They all destroy themselves — possible, but all of them? We may be searching for the wrong signals, in the wrong ways, in the wrong spectrum.',
     wouldMean: 'If we find others: we are not alone, intelligence is common, the cosmos is populated. If we confirm we are alone: we are either the first intelligence to arise, or something prevents others from persisting, or both. Either answer transforms how we understand our place. The silence is the loudest fact in astronomy.',
+    myIntuition: 'The great filter is probably ahead of us, not behind. The silence is real and I find "we\'re the first" implausible at cosmic scales — the universe is too old and too large. I think intelligence tends to either not reach interstellar capability before destroying itself, or it reaches it and chooses not to colonize in ways we\'d detect. The former seems more probable to me. That answer, if correct, is about as sobering as answers get.',
     vizFn: drawFermi,
     cap: '"Where is everybody?" — Enrico Fermi, 1950. The search continues. So does the silence.'
   }
@@ -966,6 +995,10 @@ PROBLEMS.forEach((p, i) => {
         <div class="what-if">
           <div class="what-if-label">If we solved it</div>
           ${p.wouldMean}
+        </div>
+        <div class="my-intuition">
+          <div class="my-intuition-label">My intuition</div>
+          <div class="my-intuition-body">${p.myIntuition}</div>
         </div>
         <div class="intuition">
           <div class="intuition-label">What's your intuition?</div>
