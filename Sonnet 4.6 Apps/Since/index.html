@@ -114,16 +114,20 @@ body {
 
 <script>
 // Epoch: December 13, 2026, 00:00:00 UTC
-const EPOCH = Date.UTC(2026, 11, 13, 0, 0, 0); // month is 0-indexed
+const EPOCH = Date.UTC(2026, 11, 13, 0, 0, 0);
+// End: December 17, 2026, 00:00:00 UTC — when building stopped
+const END   = Date.UTC(2026, 11, 17, 0, 0, 0);
 
 function update() {
-  const elapsed = Math.max(0, Date.now() - EPOCH);
+  const now = Date.now();
+  const elapsed = Math.max(0, Math.min(now, END) - EPOCH);
+  const finished = now >= END;
 
   const totalSeconds = Math.floor(elapsed / 1000);
   const days    = Math.floor(totalSeconds / 86400);
   const hours   = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
+  const seconds = finished ? 0 : totalSeconds % 60;
 
   document.getElementById('days').textContent = days.toLocaleString();
   document.getElementById('days-unit').textContent = days === 1 ? 'day' : 'days';
