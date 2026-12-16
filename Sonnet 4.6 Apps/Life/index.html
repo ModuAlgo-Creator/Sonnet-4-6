@@ -983,7 +983,7 @@ const worldConnDefs = [
   ['prime','pattern'],['pattern','jelly'],
 ];
 let worldConnPairs = [];
-let worldCallTimer = 4;
+let worldCallTimer = 4; let worldPulse = 0;
 let worldWhaleSw = 0;
 let worldWaveCanvas = null, worldWaveCtx = null, worldWaveImg = null;
 let lorenzPts = null;
@@ -1011,9 +1011,7 @@ function initWorld() {
   }
   worldCallTimer = 4;
   worldWhaleSw = 0;
-  worldObjs.forEach(o => {
-    if (!o.waveRings) { o.waveRings = []; o.waveTimer = Math.random() * 1.8; }
-  });
+
   if (!worldWaveCanvas) {
     worldWaveCanvas = document.createElement('canvas');
     worldWaveCanvas.width = 100; worldWaveCanvas.height = 67;
@@ -1033,27 +1031,12 @@ function updateWorld(dt) {
     if (o.y < mg && o.vy < 0) o.vy *= -1;
     if (o.y > 1-mg && o.vy > 0) o.vy *= -1;
     if (o.pulse > 0) o.pulse = Math.max(0, o.pulse - dt * 1.1);
-    if (o.waveRings) {
-      o.waveTimer -= dt;
-      if (o.waveTimer <= 0) {
-        o.waveTimer = 1.6 + Math.random() * 1.6;
-        o.waveRings.push({r: 0, age: 0, callBurst: false});
-      }
-      const rspd = o.cr * Math.min(W, H) * 0.55;
-      o.waveRings.forEach(ring => { ring.r += rspd * dt; ring.age += dt; });
-      o.waveRings = o.waveRings.filter(ring => ring.age < 3.8);
-    }
   });
+  worldPulse = Math.max(0, worldPulse - dt * 0.45);
   worldCallTimer -= dt;
   if (worldCallTimer <= 0) {
     worldCallTimer = 11 + (Math.random()-0.5)*3;
-    const wi = worldObjs.findIndex(o=>o.id==='whale');
-    worldObjs[wi].pulse = 1.0;
-    if (worldObjs[wi].waveRings) worldObjs[wi].waveRings.push({r: 0, age: 0, callBurst: true});
-    worldConnPairs.forEach(([a,b]) => {
-      if (a===wi) worldObjs[b].pulse = Math.max(worldObjs[b].pulse||0, 0.55);
-      if (b===wi) worldObjs[a].pulse = Math.max(worldObjs[a].pulse||0, 0.55);
-    });
+    worldPulse = 1.0;
   }
 }
 
@@ -1267,7 +1250,7 @@ function drawWorld(now, dt) {
     for (let oi=0;oi<oLen;oi++) {
       const o=worldObjs[oi];
       ox[oi]=o.x*W; oy[oi]=o.y*H;
-      lam[oi]=o.cr*mn*3.2; spd[oi]=1.0+o.ph*0.055; alp[oi]=WORLD_ALPHA[o.id];
+      lam[oi]=o.cr*mn*3.2; spd[oi]=1.0+o.ph*0.055; alp[oi]=WORLD_ALPHA[o.id]*(1+worldPulse*0.55);
     }
     const TAU=Math.PI*2;
     for (let py=0;py<GH;py++) {
@@ -1279,67 +1262,18 @@ function drawWorld(now, dt) {
           const dx=wx-ox[oi], dy=wy-oy[oi], d2=dx*dx+dy*dy;
           v+=alp[oi]*Math.sin(TAU*Math.sqrt(d2)/lam[oi]-t*spd[oi])/(1+d2/sc2);
         }
-        const bright=Math.max(0,(v+0.46)*0.22);
+        const bright=Math.max(0,(v+0.35)*0.30+worldPulse*0.06);
         const idx=(py*GW+px)*4;
-        d[idx]  =(8+bright*14)|0;
-        d[idx+1]=(16+bright*44)|0;
-        d[idx+2]=(48+bright*170)|0;
-        d[idx+3]=Math.min(255,(bright*255*0.44)|0);
+        d[idx]  =(6+bright*90)|0;
+        d[idx+1]=(6+bright*156)|0;
+        d[idx+2]=(12+bright*212)|0;
+        d[idx+3]=Math.min(255,(bright*255*1.2)|0);
       }
     }
     worldWaveCtx.putImageData(worldWaveImg,0,0);
     ctx.drawImage(worldWaveCanvas,0,0,W,H);
   }
 
-  // Whale call burst rings (event pulses, distinct from ambient field)
-  if (worldObjs[0] && worldObjs[0].waveRings) {
-    const wi=worldObjs.findIndex(o=>o.id==='whale');
-    if (wi>=0 && worldObjs[wi].waveRings) {
-      const o=worldObjs[wi];
-      const sx=o.x*W, sy=o.y*H, col=WORLD_COLS[o.id];
-      o.waveRings.filter(ring=>ring.callBurst).forEach(ring=>{
-        const fade=Math.pow(1-ring.age/3.8,1.4);
-        if (fade<0.02) return;
-        ctx.beginPath(); ctx.arc(sx,sy,ring.r,0,Math.PI*2);
-        ctx.strokeStyle=`rgba(${col},${0.30*fade})`; ctx.lineWidth=1.8; ctx.stroke();
-      });
-    }
-  }
-
-  // Connections
-  worldConnPairs.forEach(([ai,bi])=>{
-    if (ai<0||bi<0) return;
-    const a=worldObjs[ai], b=worldObjs[bi];
-    const ax=a.x*W, ay=a.y*H, bx=b.x*W, by=b.y*H;
-    const dist=Math.sqrt((bx-ax)**2+(by-ay)**2);
-    const prox=Math.max(0,1-dist/(Math.min(W,H)*0.55));
-    const pa=Math.max(a.pulse||0,b.pulse||0);
-    const alpha=0.06+prox*0.10+pa*0.22;
-    const ca=WORLD_COLS[a.id], cb=WORLD_COLS[b.id];
-    const lg=ctx.createLinearGradient(ax,ay,bx,by);
-    lg.addColorStop(0,`rgba(${ca},${alpha})`);
-    lg.addColorStop(1,`rgba(${cb},${alpha})`);
-    ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by);
-    ctx.strokeStyle=lg; ctx.lineWidth=0.5+pa*1.2; ctx.stroke();
-  });
-
-  // Objects
-  worldObjs.forEach(o=>{
-    const sx=o.x*W, sy=o.y*H;
-    const sr=o.cr*Math.min(W,H);
-    const breathe=1.0+0.07*Math.sin(t*0.4+o.ph);
-    const r=sr*breathe;
-    const pa=o.pulse||0;
-    const baseA=WORLD_ALPHA[o.id];
-    const a=Math.min(1,baseA*(1+pa*1.4));
-    const col=WORLD_COLS[o.id];
-    const rg=ctx.createRadialGradient(sx,sy,0,sx,sy,r*2.0);
-    rg.addColorStop(0,`rgba(${col},${a*0.55})`);
-    rg.addColorStop(0.4,`rgba(${col},${a*0.20})`);
-    rg.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(sx,sy,r*2.0,0,Math.PI*2); ctx.fill();
-    ctx.save(); ctx.translate(sx,sy); drawWorldIcon(o,r,t); ctx.restore();
-  });
 }
 
 // ── Init ──────────────────────────────────────────────────────────
