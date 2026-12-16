@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -330,7 +330,7 @@ canvas { position: absolute; top: 0; left: 0; }
   <button id="btn-next">Next step</button>
 </div>
 
-<a href="../index.html" style="position:fixed;bottom:14px;right:14px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+<a href="../index.html" style="position:fixed;bottom:14px;right:14px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to Collection">&#8592; Collection</a>
 
 <script>
 // ════════════════════════════════════════════
@@ -822,5 +822,6 @@ document.addEventListener('keydown', e => {
   if (e.code === 'ArrowLeft' && stepIdx > 0) { stepIdx--; renderSteps(); }
 });
 </script>
+<style>a[href="../index.html"]{color:rgba(190,215,236,0.72)!important;text-decoration:none!important;}a[href="../index.html"]:hover{color:rgba(190,215,236,0.95)!important;}</style>
 </body>
 </html>

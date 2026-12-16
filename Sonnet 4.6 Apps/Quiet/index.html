@@ -80,7 +80,7 @@ body.ps-leaving .ps-msgs .ps-reply{transition:opacity 2s ease;opacity:0}
 <body>
 
 <div class="s46-mark"><svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true"><path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span>4.6</span></div>
-<a class="q-back" href="../index.html" title="Back to collection">&#8592; collection</a>
+<a class="q-back" href="../index.html" title="Back to Collection">&#8592; Collection</a>
 
 <nav class="q-nav">
   <button class="q-nav-btn active" data-scene="0">Slow</button>
@@ -536,5 +536,6 @@ document.addEventListener('visibilitychange',()=>{const g=document.getElementByI
 window.addEventListener('beforeunload',()=>document.body.classList.add('ps-leaving'));
 function psEnter(){if(!psInited){psInited=true;psInit();}setTimeout(()=>document.getElementById('ps-inp').focus(),200);}
 </script>
+<style>a[href="../index.html"]{color:rgba(190,215,236,0.72)!important;text-decoration:none!important;}a[href="../index.html"]:hover{color:rgba(190,215,236,0.95)!important;}</style>
 </body>
 </html>

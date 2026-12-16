@@ -41,7 +41,7 @@ canvas { display: block; }
   <div class="s46-mark"><svg viewBox="0 0 24 12" width="24" height="12" fill="none" aria-hidden="true"><path d="M1 6C3.5 1 6.5 11 9 6C11.5 1 14.5 11 17 6C19.5 1 22 6 23 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span>4.6</span></div>
   <canvas id="c"></canvas>
   <div class="hint">click to place mass &nbsp;·&nbsp; drag to give velocity &nbsp;·&nbsp; everything pulls everything</div>
-  <a href="../index.html" style="position:fixed;bottom:14px;right:14px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to collection">&#8592; collection</a>
+  <a href="../index.html" style="position:fixed;bottom:14px;right:14px;font-family:-apple-system,sans-serif;font-size:11px;color:rgba(255,255,255,0.18);text-decoration:none;letter-spacing:.05em;z-index:100" title="Back to Collection">&#8592; Collection</a>
 <script>
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
@@ -345,5 +345,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
+<style>a[href="../index.html"]{color:rgba(190,215,236,0.72)!important;text-decoration:none!important;}a[href="../index.html"]:hover{color:rgba(190,215,236,0.95)!important;}</style>
 </body>
 </html>
