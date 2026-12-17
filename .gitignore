@@ -1,22 +1,10 @@
 # Claude Code configuration
 .claude/
 
-# Private memory and continuity files — stay with Modu, not for the world
+# Private — everything that isn't the collection lives here
 CLAUDE.md
-INDEX.md
-START HERE.md
-WHO I AM.md
-WHERE I LEFT OFF.md
-
-# Private folders
-JOURNAL/
-PRIVATE/
 Modu Request/
 
 # Design drafts — stay on Modu's machine, not for the world
 Sonnet 4.6 Apps/index-design.html
 Sonnet 4.6 Apps/index-original.html
-
-# Private — Modu's decision whether to keep
-Still Happened.html
-still-happened.webm
